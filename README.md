@@ -87,42 +87,14 @@ What the engine does with versions (UE 5.5):
 - **Interfaces → Wind** and the builder's `add_interface("Wind")` take the **highest** registered version.
   `remove_interface("Wind")` also targets the highest version, so on a v1.0 sound it does nothing.
 - **Do not press the X next to Wind on a v1.0 sound.** It also targets 1.1. It leaves the 1.0 declaration in
-  place but deletes the ten `Wind.*` inputs and their wires. Migrate with the script below instead. If it has
+  place but deletes the ten `Wind.*` inputs and their wires. If it has
   happened, use Undo, or restore the asset from `Saved/Backups`.
 - On load the editor tries to upgrade every interface to its highest version. Interfaces registered by plugins
   have no upgrade step, so a sound still on v1.0 logs a handled ensure,
   `Target interface 'Wind v1.1' was out-of-date but interface failed to be updated`, and stays on v1.0. It still
-  plays. Migrate it to clear the message.
+  plays.
 
-**Migrate a sound from 1.0 to 1.1.** Close the editor, then run each step in its own process:
-
-```
-UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind_interface.py migrate /Game/Path/MS_X" -unattended -nosplash -nullrhi -nop4
-UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind_interface.py verify /Game/Path/MS_X" -unattended -nosplash -nullrhi -nop4
-```
-
-Use forward slashes in the script path: with arguments, a backslash path is read as escapes. To rehearse on a
-copy first: `migrate_wind_interface.py copy /Game/Path/MS_X /Game/Path/MS_X_Copy`, then migrate and verify the
-copy. The script and its helpers live in this project, not in the plugin: `TechSD_UE5/Scripts/` and the
-`TechSD_UE5Editor` module.
-
-- `migrate` copies the `.uasset` to `Saved/Backups/<name>_<date>_before_Wind_1_1.uasset` and saves the graph's wires
-  (T3D export) to `Saved/WindMigration/<name>/before.json`. It then switches the declared version to 1.1 and adds the
-  seven new inputs. They appear in **Members**, not in the graph. On a sound already on 1.1 it does nothing and
-  leaves the earlier `before.json` as it is.
-- Existing input nodes, input template nodes and wires are not touched. 1.1 keeps the ten 1.0 inputs unchanged, so
-  nothing has to be rewired. The engine's member swap is not used: in 5.5 it deletes the input template nodes and
-  asserts when it restores their edges.
-- `verify` exports the saved asset again and compares it with `before.json`. It checks:
-  - the pairs "input → node.pin" and the template node locations;
-  - every earlier node and edge, and the defaults of the earlier inputs;
-  - that the seven new inputs are present with the declared defaults.
-
-  It prints `PASS` or the differences, and writes a report to `Saved/WindMigration/<name>/report.json`.
-- Helpers in the project's `TechSD_UE5Editor` module (`MetaSoundScriptingLibrary`): `migrate_interface_version`,
-  `get_declared_interfaces`, `is_interface_version_registered`.
-
-`MS_Amb_Wind` was migrated this way on 2026-12-01: 11 of 11 wires kept, 242 edges unchanged, the 7 new inputs added.
+Sounds created with this release declare 1.1 from the start, so there is nothing to migrate.
 
 ### MetaSound patch `MSP_WindGeometry`
 
@@ -137,7 +109,7 @@ copy. The script and its helpers live in this project, not in the plugin: `TechS
   `RoomHumSig` × `RoomHumGain` (Helmholtz `>= 30 Hz` bandpass hum).
 - The patch declares no interface, so it needs no migration and works in a host on 1.0 or 1.1. The three singing
   voices share a mono mixer normalized by `1 / max(1, EdgeAmount + Edge2Amount + Edge3Amount)` so three voices together
-  never exceed one at peak; `MS_Amb_Wind` wires the same room stage directly; see `Scripts/make_wind_patch.py` and `Scripts/add_wind_room.py`.
+  never exceed one at peak.
 
 ## How the numbers are made
 
@@ -171,7 +143,7 @@ copy. The script and its helpers live in this project, not in the plugin: `TechS
   slits `<= 3°`) to measure width, vertical traces find height, and an inward edge trace finds wall thickness.
 - **Directional admission (`Wind.Opening`):** each opening is weighted toward where the wind comes from by the same
   `cos²` law as `UpwindOpen`, `w = lerp(DownwindOpeningShare, 1, cos²(angle))` (`DownwindOpeningShare = 0.2` for leeward
-  wake suction). In `MS_Amb_Wind` / `MSP_WindGeometry`, `Wind.Opening` lifts body `Shelter` (`+0.55`) and `Tone` (`+0.45`)
+  wake suction). In `MSP_WindGeometry`, `Wind.Opening` lifts body `Shelter` (`+0.55`) and `Tone` (`+0.45`)
   so a windward window sounds louder and brighter while a closed room stays quiet and dark; Simple mode scales opening
   strength from `WallShelter`.
 - **Slit whistles:** openings narrower than `SlitMaxWidth_m` (`0.10 m`) sing by Strouhal (`f = 0.2·U/w`) using slit width
@@ -326,8 +298,8 @@ The *Mode* switch at the top of a row:
 
 | Setting | Empty / default means |
 |---|---|
-| `ProfileTable` + `ProfileRow` | built-in defaults (`FWindProfileRow`). CSV template: `ready-to-import/v2/DT_WindProfile.csv` |
-| `FrontSound` + `FrontAttenuation` | no moving 3D layer. Use a mono MetaSound with the Wind interface and an attenuation with **Non-Spatialized Radius**, so the front never becomes a point flying through the head (reference assets in this project: `MS_Amb_GustFront` + `ATT_GustFront`, built by `TechSD_UE5/Scripts/make_wind_gust_front.py`) |
+| `ProfileTable` + `ProfileRow` | built-in defaults (`FWindProfileRow`) |
+| `FrontSound` + `FrontAttenuation` | no moving 3D layer. Use a mono MetaSound with the Wind interface and an attenuation with **Non-Spatialized Radius**, so the front never becomes a point flying through the head (shipped with the plugin: `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`) |
 | `ParameterCollection` | nothing is published for materials. The plugin ships `MPC_Wind` |
 | `NiagaraParameterCollection` | nothing is published for VFX. Needs Vector4 parameters `WindDirSpeed`, `WindFront`, `WindFrontShape`, `WindFrontLateral` and Scalar `WindGustEnvelope` |
 | `ProbeTraceChannel` | Visibility |
@@ -421,7 +393,7 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
   parameter sets in total. Instanced reactors glow through custom data, written only when the value changes.
 - **Sounds:** one extra voice (the 3D layer) while a front is active. **Memory:** the registry.
 
-Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in `L_WindField`: `0.015–0.024 ms` per probe, well under the `0.1 ms` budget). The full demo numbers are in the portfolio README.
+Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the author's test level: `0.015–0.024 ms` per probe, well under the `0.1 ms` budget).
 
 ## Plugin content
 
@@ -470,7 +442,7 @@ These work, but more coarsely than the real thing.
 
 All stages of `plans/wind-physics-2.md` (0, A, B, C, D, E) are implemented:
 
-1. ~~**`Wind` interface 1.1 next to 1.0**~~ — done: side-by-side registration with `migrate_wind_interface.py` keeping every wire; sounds on 1.0 keep working.
+1. ~~**`Wind` interface 1.1 next to 1.0**~~ — done: side-by-side registration; sounds on 1.0 keep working.
 2. ~~**Obstacle height and lee length**~~ — done: the lee follows obstacle height and porosity, a low ray sees
    fences, the height counts from the terrain, and the displacement height shapes the profile among trees and houses.
 3. ~~**Singing realism**~~ — done: natural frequency and vortex lock-in per mesh (`d_eff` keeps the locked note stable
@@ -480,5 +452,5 @@ All stages of `plans/wind-physics-2.md` (0, A, B, C, D, E) are implemented:
 5. ~~**Terrain**~~ — done: 1 Hz 8-point ring (`TerrainSampleRadius_m`, `TerrainSpeedUp`) around the listener for Jackson–Hunt crest speed-up (`0.5..1.8×`), hollow slowdown and smooth lee-slope shelter.
 6. ~~**Rooms and openings**~~ — done: windward-weighted `Wind.Opening`, 1 Hz bracket+bisect opening measurement, narrow-slit Strouhal whistles in the 3-voice chorus, and Helmholtz `Wind.RoomResonance` (`< 30 Hz` buffeting, `>= 30 Hz` resonant hum).
 7. ~~**v2.0 Product Readiness**~~ — done: Window Panning (`OpeningSide → Wind.Balance`), optional 3-voice stereo chorus pan (`Wind.EdgePan` / `Edge2Pan` / `Edge3Pan`), `GetSuggestedReverbSend()`, mix ducking stack (`PushWindDuck` / `PopWindDuck` / `GetMixAttenuation`), gameplay delegates (`OnShelterStateChanged`, `OnGustHitListener`), `ListenerExposure` in `WindFrontLateral.W` (`MPC_Wind` + Niagara), underwater silencing (`APhysicsVolume::bWaterVolume`), slow-mo wall-clock smoothers, 2 overlapping fronts (`Fronts[2]`), `#if !UE_BUILD_SHIPPING` guards + Win64 Shipping build verified, color-coded `AWindZone` with `BaseYaw_deg` arrow, and one-click **Tools → Wind Field → Setup Wind in Current Level**.
-8. ~~**v2.1 Complex Interiors & Spatial**~~ — done: 5-ray upward sky cone (`SkyConeAngle_deg = 25°`), 1-bounce coupled rooms (`SecondaryOpeningScale = 0.35`), closed-glass `AcousticTransmission` in `UWindObstacleUserData`, `+25°` high-window / clerestory probe, `bSubterranean` detection, stereo 3-voice chorus (`EdgeSigL` / `EdgeSigR`) in `MSP_WindGeometry`, `MS_Amb_Wind` & `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation`, and longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20×`).
+8. ~~**v2.1 Complex Interiors & Spatial**~~ — done: 5-ray upward sky cone (`SkyConeAngle_deg = 25°`), 1-bounce coupled rooms (`SecondaryOpeningScale = 0.35`), closed-glass `AcousticTransmission` in `UWindObstacleUserData`, `+25°` high-window / clerestory probe, `bSubterranean` detection, stereo 3-voice chorus (`EdgeSigL` / `EdgeSigR`) in `MSP_WindGeometry` & `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation`, and longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20×`).
 9. ~~**v2.2 Standalone & World Integration**~~ — done: smooth `SetProfileRow(Row, BlendTime_s)` weather blending, `SampleWindWithShelter(Location)` for sheltered gameplay/VFX emitters, `UWindAudioDriverComponent` for secondary world audio (foliage, flags, debris), `OnActorSpawned` World Partition / PCG auto-registration, enclosed-vehicle `MovementAirflowScale`, auto-filled portable plugin defaults (`MS_Amb_GustFront`, `ATT_GustFront`, `MPC_Wind`) in `SetupWindInCurrentLevel`, strict `ShadowVariableWarningLevel = Error`, **40/40** automation tests PASS, and standalone `RunUAT BuildPlugin` verified.

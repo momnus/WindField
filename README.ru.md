@@ -67,29 +67,10 @@ MetaSound хранит точную версию интерфейса, кото�
 Что движок делает с версиями (UE 5.5):
 
 - **Interfaces → Wind** и `add_interface("Wind")` у билдера берут **старшую** зарегистрированную версию. `remove_interface("Wind")` тоже работает со старшей версией, поэтому на звуке с v1.0 ничего не делает.
-- **Не нажимайте X у Wind на звуке с v1.0.** Кнопка тоже берёт 1.1: объявление 1.0 остаётся, но десять входов `Wind.*` и их провода удаляются. Вместо этого используйте скрипт миграции (ниже). Если уже нажали — отмените (Undo) или восстановите ассет из `Saved/Backups`.
-- При загрузке редактор пытается поднять каждый интерфейс до старшей версии. У интерфейсов, зарегистрированных плагинами, шага обновления нет, поэтому звук на v1.0 пишет в лог handled ensure `Target interface 'Wind v1.1' was out-of-date but interface failed to be updated` и остаётся на v1.0. Звук при этом играет. Чтобы сообщение пропало, звук нужно мигрировать.
+- **Не нажимайте X у Wind на звуке с v1.0.** Кнопка тоже берёт 1.1: объявление 1.0 остаётся, но десять входов `Wind.*` и их провода удаляются. Если уже нажали — отмените (Undo) или восстановите ассет из `Saved/Backups`.
+- При загрузке редактор пытается поднять каждый интерфейс до старшей версии. У интерфейсов, зарегистрированных плагинами, шага обновления нет, поэтому звук на v1.0 пишет в лог handled ensure `Target interface 'Wind v1.1' was out-of-date but interface failed to be updated` и остаётся на v1.0. Звук при этом играет.
 
-**Миграция звука с 1.0 на 1.1.** Закрыть редактор и запустить каждый шаг отдельным процессом:
-
-```
-UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind_interface.py migrate /Game/Path/MS_X" -unattended -nosplash -nullrhi -nop4
-UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind_interface.py verify /Game/Path/MS_X" -unattended -nosplash -nullrhi -nop4
-```
-
-Путь к скрипту — с прямыми слэшами: если у скрипта есть аргументы, обратные слэши читаются как escape-последовательности. Чтобы сначала отрепетировать на копии: `migrate_wind_interface.py copy /Game/Path/MS_X /Game/Path/MS_X_Copy`, затем `migrate` и `verify` для копии. Скрипт и хелперы живут в проекте, а не в плагине: `TechSD_UE5/Scripts/` и модуль `TechSD_UE5Editor`.
-
-- `migrate` копирует `.uasset` в `Saved/Backups/<имя>_<дата>_before_Wind_1_1.uasset` и сохраняет провода графа (через экспорт в T3D) в `Saved/WindMigration/<имя>/before.json`. Затем меняет объявленную версию на 1.1 и добавляет семь новых входов. Они появятся в **Members**, а не в графе. На звуке, который уже на 1.1, ничего не делает и прежний `before.json` не трогает.
-- Существующие ноды входов, template-ноды и провода не трогаются: в 1.1 десять входов 1.0 остались без изменений, переподключать ничего не нужно. Штатная подмена входов движка не используется: в 5.5 она удаляет template-ноды входов и падает на assert, когда восстанавливает их рёбра.
-- `verify` заново экспортирует сохранённый ассет и сравнивает его с `before.json`. Проверяет:
-  - пары «вход → нода.пин» и координаты template-нод;
-  - все прежние ноды и рёбра, значения прежних входов;
-  - что семь новых входов на месте и у них заявленные значения по умолчанию.
-
-  Выводит `PASS` или список расхождений, отчёт пишет в `Saved/WindMigration/<имя>/report.json`.
-- Хелперы в модуле проекта `TechSD_UE5Editor` (`MetaSoundScriptingLibrary`): `migrate_interface_version`, `get_declared_interfaces`, `is_interface_version_registered`.
-
-`MS_Amb_Wind` мигрирован так 2026-12-01: провода 11 из 11 на месте, 242 ребра без изменений, добавлено 7 новых входов.
+Звуки, созданные в этой версии плагина, сразу объявляют 1.1, поэтому мигрировать нечего.
 
 ### MetaSound-патч `MSP_WindGeometry`
 
@@ -97,7 +78,7 @@ UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind
 
 - **Входы:** `Exposure`, `Channel`, `Balance`, `EdgeAmount`, `EdgeDiameter`, `Speed`, `FrontGust`, `EdgeFront` (провода от `Wind.*`), плюс `Edge2Amount`, `Edge2Diameter`, `Edge3Amount`, `Edge3Diameter`, `Opening`, `RoomResonance` (от Wind 1.1; значения по умолчанию `0` / `3` / `0` / `0` безопасны для звука на 1.0); `Gust` (0…1) и `Intensity` — из твоей основы; `EdgeLevel`.
 - **Выходы:** `Shelter` (громкость тела и свиста, с подъёмом от `Opening`), `Draft` (темп порывов), `Tone` (срез фильтра тела, с подъёмом от `Opening`), `GainL` / `GainR` (каналы тела), `EdgeSig` × `EdgeGain` (нормированный хор из 3 поющих голосов — в микшер), `FG` (подъём уровня `1 + k·FG`), `U`, `EdgeFreq`, `Edge2Freq`, `Edge3Freq`, `BuffetGain` (пульсация Гельмгольца `< 30 Hz`), `RoomHumSig` × `RoomHumGain` (полосовой гул `>= 30 Hz`).
-- Патч не объявляет интерфейс, поэтому миграция ему не нужна: он работает в звуке и на 1.0, и на 1.1. Три голоса пения смешиваются в моно-микшере с нормировкой `1 / max(1, EdgeAmount + Edge2Amount + Edge3Amount)`, чтобы хор в сумме не превышал пик одного прежнего голоса; в `MS_Amb_Wind` подключён тот же блок помещения; подробности — в `Scripts/make_wind_patch.py` и `Scripts/add_wind_room.py`.
+- Патч не объявляет интерфейс, поэтому миграция ему не нужна: он работает в звуке и на 1.0, и на 1.1. Три голоса пения смешиваются в моно-микшере с нормировкой `1 / max(1, EdgeAmount + Edge2Amount + Edge3Amount)`, чтобы хор в сумме не превышал пик одного прежнего голоса.
 
 ## Как считаются числа
 
@@ -123,7 +104,7 @@ UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind
 **Помещения, проёмы, щели и резонанс Гельмгольца (уточнение 1 Hz).**
 - **Помещение:** когда `Sky < RoomSkyThreshold` (`0.3`) и `OmniOpen < RoomOpenThreshold` (`0.4`), слушатель считается внутри помещения (`bInRoom = true`); снаружи `Wind.Opening = 0` и `Wind.RoomResonance = 0` без лишних трасс.
 - **Проёмы и уточнение 1 Hz:** смежные открытые горизонтальные лучи (`O > OpeningRayThreshold`, по умолчанию `0.6`) среди закрытых стен дают кандидаты проёмов (плюс перепроверка закэшированных проёмов и поиск по сторонам света при 1 Hz для узких щелей). Раз в секунду (или при смене проёма) границы каждого проёма уточняются скобкой и бисекцией (`±2°…±45°`, до 8 шагов для щелей `<= 3°`), высота — парой вертикальных трасс, толщина стены — трассой снаружи внутрь у края проёма.
-- **Направленное пропускание (`Wind.Opening`):** проём взвешивается к направлению, откуда дует, по тому же закону `cos²`, что и `UpwindOpen`: `w = lerp(DownwindOpeningShare, 1, cos²(угол))` (`DownwindOpeningShare = 0.2` на подсос в подветренном окне). В `MS_Amb_Wind` и `MSP_WindGeometry` `Wind.Opening` поднимает тело ветра (`Shelter +0.55`) и яркость (`Tone +0.45`), поэтому комната с окном к ветру громче и ярче, а глухая остаётся тихой и тёмной; в Simple-режиме сила проёмов масштабируется от `WallShelter`.
+- **Направленное пропускание (`Wind.Opening`):** проём взвешивается к направлению, откуда дует, по тому же закону `cos²`, что и `UpwindOpen`: `w = lerp(DownwindOpeningShare, 1, cos²(угол))` (`DownwindOpeningShare = 0.2` на подсос в подветренном окне). В `MSP_WindGeometry` `Wind.Opening` поднимает тело ветра (`Shelter +0.55`) и яркость (`Tone +0.45`), поэтому комната с окном к ветру громче и ярче, а глухая остаётся тихой и тёмной; в Simple-режиме сила проёмов масштабируется от `WallShelter`.
 - **Свист щели:** проёмы уже `SlitMaxWidth_m` (`0.10 м`) поют по Струхалю (`f = 0.2·U/w`) с шириной щели вместо диаметра и идут в 3-голосый хор этапа B как виртуальные кандидаты (без свечения).
 - **Резонанс Гельмгольца (`Wind.RoomResonance`):** объём комнаты `V` оценивается по многоугольнику закрытых дальностей лучей и высоте потолка; суммарная проводимость `Σ A_k / L_eff_k` с `L_eff = толщина + 1.7·√(A/π)` даёт `f = (343 / 2π) · √(Σ(A/L_eff) / V)`. У обычной комнаты `f ≈ 5–20 Гц` — в графе при `f < 30 Гц` она даёт амплитудную пульсацию («буханье»), а при `f ≥ 30 Гц` — полосовой резонансный гул. `wind.Rooms 0` отключает для A/B.
 
@@ -151,7 +132,7 @@ UnrealEditor-Cmd.exe <uproject> -ExecutePythonScript="<abs>/Scripts/migrate_wind
 **Ориентация, резонанс и хор реакторов.** Поведение каждого тонкого меша задаётся в `Wind Reactor User Data`:
 - **Ориентация (`Axis`):** Auto — самая длинная сторона габаритов, X / Y / Z, Omni. Сила пения умножается на долю ветра поперёк оси, `sqrt(1 − (ось · ветер)²)`: ЛЭП вдоль ветра молчит, поперёк поёт; вертикальные штыри поют при любом ветре.
 - **Вихревой резонанс / захват (`NaturalFrequency_Hz`, `LockInWidth`, `Harmonics`):** частота вихрей `f_v = 0.2·U_local/d` (с учётом усиления потока на фронте `EdgeFront` ×1.5). Если `NaturalFrequency_Hz` f1 > 0, ближайшая гармоника `n·f1` (`1 ≤ n ≤ Harmonics`, до 8) модулирует силу пения гауссианой в логарифме частоты с полушириной `σ = ln(1 + LockInWidth)` (по умолчанию `0.15`, ±15 %), спадая между полосами к аэродинамическому полу (`0.25`, ≈ −12 дБ). Внутри полосы ±`LockInWidth` нота прилипает к `n·f1`, а слушатель отправляет «эффективный диаметр» `d_eff = 0.2·U_graph / f_locked` с компенсацией 2-секундного сглаживания `Speed`, сквозняка `Draft` и 0.15-секундного разгона `EdgeFront` ×1.5 в графе, чтобы захваченная нота не уплывала. При `NaturalFrequency_Hz = 0` поведение ровно как раньше. В демо у ЛЭП (`SM_WindPowerSpan`, `d = 14 мм`, `f1 = 75 Гц`, `Harmonics = 4`, `LockInWidth = 0.15`) в диапазоне ветра `Default` (4–16 м/с) есть три выраженных пика («взвыл и затих» на 5.25, 10.5 и 15.75 м/с, плюс 4-я гармоника на 21 м/с на порывах).
-- **Разброс толщины инстансов (`DiameterJitter`, 0..0.3):** детерминированный хэш от индекса инстанса сдвигает `Diameter_mm` в пределах `±DiameterJitter`, чтобы поле одинаковых штырей (`SM_WindRod`, jitter `0.15`) пело аккордом, а не в унисон.
+- **Разброс толщины инстансов (`DiameterJitter`, 0..0.3):** детерминированный хэш от индекса инстанса сдвигает `Diameter_mm` в пределах `±DiameterJitter`, чтобы поле одинаковых штырей (jitter `0.15`) пело аккордом, а не в унисон.
 - **Хор из 3 голосов и свечение:** слушатель выбирает до 3 самых громких поющих (`близость × поперечный поток × резонанс × тень стены`) с гистерезисом: каждый голос держится ≥ 1 с и заменяется только при перевесе нового на +25 %. Первый голос уходит в `Wind.EdgeAmount` / `EdgeDiameter` (и `EdgeFront`), второй и третий — в `Wind.Edge2*` / `Wind.Edge3*` (Wind 1.1). Светятся все трое активных поющих (`SetSingingReactors` обновляет MID обычных мешей и `PerInstanceCustomData[GlowCustomDataIndex]` у ISM / HISM).
 
 **Порывы (`DrawGust`, по номеру порыва и seed).** При `TurbulenceIntensity` Iu > 0:
@@ -242,8 +223,8 @@ Iu = 0 оставляет старые равномерные розыгрыши
 
 | Настройка | Пусто / по умолчанию значит |
 |---|---|
-| `ProfileTable` + `ProfileRow` | встроенные значения `FWindProfileRow`. Шаблон CSV: `ready-to-import/v2/DT_WindProfile.csv` |
-| `FrontSound` + `FrontAttenuation` | нет движущегося 3D-слоя. Нужен моно-MetaSound с интерфейсом Wind и attenuation с **Non-Spatialized Radius**, чтобы фронт не стал точкой, которая пролетает сквозь голову (в этом проекте — `MS_Amb_GustFront` + `ATT_GustFront`, скрипт `TechSD_UE5/Scripts/make_wind_gust_front.py`) |
+| `ProfileTable` + `ProfileRow` | встроенные значения `FWindProfileRow` |
+| `FrontSound` + `FrontAttenuation` | нет движущегося 3D-слоя. Нужен моно-MetaSound с интерфейсом Wind и attenuation с **Non-Spatialized Radius**, чтобы фронт не стал точкой, которая пролетает сквозь голову (в плагине — `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`) |
 | `ParameterCollection` | для материалов ничего не публикуется. В плагине есть `MPC_Wind` |
 | `NiagaraParameterCollection` | для VFX ничего не публикуется. Нужны параметры Vector4 `WindDirSpeed`, `WindFront`, `WindFrontShape`, `WindFrontLateral` и Scalar `WindGustEnvelope` |
 | `ProbeTraceChannel` | Visibility |
@@ -313,7 +294,7 @@ Iu = 0 оставляет старые равномерные розыгрыши
 - **Один шаг фронта (20 Hz):** предметы в радиусе берутся из равномерной сетки (ячейки 20 м) вокруг слушателя, поэтому цена зависит от того, сколько их рядом, а не сколько всего. На каждый — одно скалярное произведение и одна экспонента, плюс около десяти отправок параметров. Инстансы светятся через custom data, запись только при изменении.
 - **Звук:** один лишний голос (3D-слой), пока идёт фронт. **Память:** только реестр.
 
-Меряй через `stat WindField` или `wind.Probe.Bench 500` на своём железе (в `L_WindField`: `0.015–0.024 мс` на замер, с запасом ниже бюджета `0.1 мс`). Полные цифры демо — в README портфолио.
+Меряй через `stat WindField` или `wind.Probe.Bench 500` на своём железе (на тестовом уровне автора: `0.015–0.024 мс` на замер, с запасом ниже бюджета `0.1 мс`).
 
 ## Контент плагина
 
@@ -360,12 +341,12 @@ Wind Field — модель восприятия: несколько лучей,
 
 Все этапы `plans/wind-physics-2.md` (0, A, B, C, D, E) и v2.0 Product Readiness реализованы:
 
-1. ~~**Интерфейс `Wind` 1.1 рядом с 1.0**~~ — сделано: регистрация рядом с 1.0 и `migrate_wind_interface.py`, сохраняющий все провода; звуки на 1.0 продолжают работать.
+1. ~~**Интерфейс `Wind` 1.1 рядом с 1.0**~~ — сделано: регистрация рядом с 1.0; звуки на 1.0 продолжают работать.
 2. ~~**Высота препятствий и длина тени**~~ — сделано: тень по высоте и сквозистости препятствия, низкий луч видит заборы, высота считается от рельефа, высота смещения задаёт профиль среди деревьев и домов.
 3. ~~**Реализм пения**~~ — сделано: собственная частота и вихревой lock-in на меше (`d_eff` удерживает ноту через сглаживание графа и фронты), детерминированный разброс диаметра инстансов, хор трёх самых громких предметов с гистерезисом и одновременным свечением.
 4. ~~**Форма порыва**~~ — сделано: фронты конечной ширины (`FrontWidthFactor`, детерминированное смещение, `WindFrontLateral` / `MF_WindFront`) и одна детерминированная огибающая порывов по спектру фон Кармана (`Wind.GustEnvelope`, `GetGustEnvelope()`, `MPC_Wind`), общая для основы и проходящих фронтов.
 5. ~~**Рельеф**~~ — сделано: кольцо из 8 замеров 1 Hz (`TerrainSampleRadius_m`, `TerrainSpeedUp`) вокруг слушателя для разгона на гребне по Джексону–Ханту (`0.5…1.8×`), замедления в низине и плавной тени на подветренном склоне.
 6. ~~**Помещения и проёмы**~~ — сделано: направленный `Wind.Opening`, замер проёмов бисекцией 1 Hz, свист узких щелей в 3-голосом хоре и резонанс Гельмгольца `Wind.RoomResonance` (`< 30 Гц` пульсация, `>= 30 Гц` гул).
 7. ~~**v2.0 Product Readiness**~~ — сделано: Window Panning (`OpeningSide → Wind.Balance`), стерео-панорама 3 голосов хора (`Wind.EdgePan` / `Edge2Pan` / `Edge3Pan`), `GetSuggestedReverbSend()`, стек дакинга (`PushWindDuck` / `PopWindDuck` / `GetMixAttenuation`), геймплейные делегаты (`OnShelterStateChanged`, `OnGustHitListener`), `ListenerExposure` в `WindFrontLateral.W` (`MPC_Wind` + Niagara), затухание под водой (`APhysicsVolume::bWaterVolume`), wall-clock сглаживатели для Slow-Mo, 2 перекрывающихся фронта (`Fronts[2]`), `#if !UE_BUILD_SHIPPING` + подтверждённая сборка Win64 Shipping, цветные `AWindZone` со стрелкой `BaseYaw_deg` и кнопка **Tools → Wind Field → Setup Wind in Current Level**.
-8. ~~**v2.1 Сложные помещения и 3D-пространство**~~ — сделано: 5-лучевой конус неба (`SkyConeAngle_deg = 25°`), 1-Bounce связанные комнаты (`SecondaryOpeningScale = 0.35`), `AcousticTransmission` закрытых стёкол в `UWindObstacleUserData`, верхние лучи `+25°` для высоких окон/форточек, подземный режим `bSubterranean`, стерео-хор (`EdgeSigL` / `EdgeSigR`) в `MSP_WindGeometry`, `MS_Amb_Wind` и `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation` и продольный эффект Вентури (`ChannelVenturiMax = 1.20×`).
+8. ~~**v2.1 Сложные помещения и 3D-пространство**~~ — сделано: 5-лучевой конус неба (`SkyConeAngle_deg = 25°`), 1-Bounce связанные комнаты (`SecondaryOpeningScale = 0.35`), `AcousticTransmission` закрытых стёкол в `UWindObstacleUserData`, верхние лучи `+25°` для высоких окон/форточек, подземный режим `bSubterranean`, стерео-хор (`EdgeSigL` / `EdgeSigR`) в `MSP_WindGeometry` и `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation` и продольный эффект Вентури (`ChannelVenturiMax = 1.20×`).
 9. ~~**v2.2 Автономность и интеграция в открытые миры**~~ — сделано: плавный `SetProfileRow(Row, BlendTime_s)` для погодных переходов и Sequencer, `SampleWindWithShelter(Location)` для костров/дыма/геймплея в укрытиях, `UWindAudioDriverComponent` для вторичных звуков мира (листва, флаги, песок), авто-подписка `OnActorSpawned` для World Partition / PCG, `MovementAirflowScale` для закрытых кабин транспорта, автозаполнение портативных ассетов плагина (`MS_Amb_GustFront`, `ATT_GustFront`, `MPC_Wind`) в `SetupWindInCurrentLevel`, строгий `ShadowVariableWarningLevel = Error`, **40/40** автотестов PASS и изолированная упаковка `RunUAT BuildPlugin`.

@@ -9,14 +9,14 @@
 ## Содержание
 1. [Как устроен плагин за 1 минуту](#1-как-устроен-плагин-за-1-минуту)
 2. [Быстрый старт: ветер на своём WAV-сэмпле за 5 минут (`MS_WindBed_Sample`)](#2-быстрый-старт-ветер-на-своём-wav-сэмпле-за-5-минут-ms_windbed_sample)
-3. [Три способа сделать звук ветра (сэмпл vs процедурный vs свой граф)](#3-три-способа-сделать-звук-ветра)
+3. [Два способа сделать звук ветра (сэмпл vs свой граф)](#3-два-способа-сделать-звук-ветра)
 4. [Пошаговая настройка уровня (Уровни внедрения 0 → 3)](#4-пошаговая-настройка-уровня-уровни-0--3)
 5. [Настройка характера ветра в `Wind Designer` и рецепты биомов](#5-настройка-характера-ветра-в-wind-designer-и-рецепты-биомов)
 6. [Поющие предметы (провода, антенны, заборы) через `Wind Reactor Setup`](#6-поющие-предметы-через-wind-reactor-setup)
 7. [Укрытия, сквозные заборы, рельеф и помещения с проёмами](#7-укрытия-сквозные-заборы-рельеф-и-помещения-с-проёмами)
 8. [3D-слой проходящего порыва (`MS_Amb_GustFront`)](#8-3d-слой-проходящего-порыва-ms_amb_gustfront)
 9. [Подключение к геймплею, погоде, зонам и Sequencer](#9-подключение-к-геймплею-погоде-зонам-и-sequencer)
-10. [Отладка, QA-инструменты и проверка громкости харнесом](#10-отладка-qa-инструменты-и-проверка-громкости-харнесом)
+10. [Отладка, QA-инструменты и замеры громкости](#10-отладка-qa-инструменты-и-замеры-громкости)
 11. [Частые проблемы и быстрые решения](#11-частые-проблемы-и-быстрые-решения)
 
 ---
@@ -44,7 +44,7 @@
 2. Откройте папку `Plugins/WindField Content/MetaSounds/`.
 3. ПКМ по **`MS_WindBed_Sample`** → **Create MetaSound Source Preset**.
 4. Перенесите пресет в папку вашего проекта (например, `Content/Audio/Wind/`) и назовите по биому: `MS_Wind_Forest`, `MS_Wind_Desert`, `MS_Wind_City`.
-   *(В плагине в `WindLoop` уже подставлен кастомный пример **`/WindField/Audio/SW_WindBed_Example`**, так что `MS_WindBed_Sample` звучит сразу «из коробки». В проекте `TechSD_UE5` также лежит готовый пресет `/Game/Audio/Metasounds/World/2D/Ambience/MS_Amb_Wind_Sample` с назначенным `SCL_Ambience`.)*
+   *(В плагине в `WindLoop` уже подставлен кастомный пример **`/WindField/Audio/SW_WindBed_Example`**, так что `MS_WindBed_Sample` звучит сразу «из коробки».)*
 
 ### Шаг 3. Назначьте волну и маршрутизацию
 1. Откройте ваш пресет. Граф серый (наследуется от шаблона) — править провода не нужно.
@@ -72,13 +72,12 @@
 
 ---
 
-## 3. Три способа сделать звук ветра
+## 3. Два способа сделать звук ветра
 
 | Подход | Ассет | Когда выбирать | Сложность |
 |---|---|---|---|
 | **1. Сэмпл + пресет (рекомендуется)** | `/WindField/MetaSounds/MS_WindBed_Sample` | Нужен живой тембр реальных записей (лес, песок, снег, город) и быстрый пресетный пайплайн под биомы | **Очень просто** (0 проводов) |
-| **2. Готовый процедурный ветер** | `/Game/Audio/Metasounds/World/2D/Ambience/MS_Amb_Wind` | Нужен бесконечный процедурный «чистый воздух» без памяти под WAV (внешние ручки: `Brightness_Hz`, `GustDepth`, `Whistle`, `EdgeLevel`, `FrontBoost`, `Gain_dB`) | **Просто** снаружи (сложно править внутри) |
-| **3. Свой MetaSound с нуля** | Любой MetaSound + `Interfaces → Wind` + патч `MSP_WindGeometry` | Нужна нестандартная многослойная логика (например, 3 сэмпла по скорости: calm / mid / storm + перекрёстный фейд по `Wind.Intensity`) | **Средне** (1 нода патча заменяет ~130 нод физики) |
+| **2. Свой MetaSound с нуля** | Любой MetaSound + `Interfaces → Wind` + патч `MSP_WindGeometry` | Нужна нестандартная многослойная логика (например, 3 сэмпла по скорости: calm / mid / storm + перекрёстный фейд по `Wind.Intensity`) | **Средне** (1 нода патча заменяет ~130 нод физики) |
 
 ---
 
@@ -89,10 +88,10 @@
 ### Уровень 0 — База (геометрия + фронты, 5 мин)
 1. Скопируйте папку `Plugins/WindField` (без `Binaries` и `Intermediate`) в ваш C++-проект UE 5.5 и соберите его.
 2. **Project Settings → Plugins → Wind Field**:
-   - `Profile Table` = ваш `DT_WindProfile` (шаблон: `ready-to-import/v2/DT_WindProfile.csv`);
+   - `Profile Table` = ваш `DT_WindProfile`;
    - `Profile Row` = `Default`;
    - `Default Intensity` = `0.6`.
-3. Поставьте на уровень `AmbientSound` с `MS_Amb_Wind_Sample` (или `MS_Amb_Wind`) и добавьте компонент **`Wind Listener`**.
+3. Поставьте на уровень `AmbientSound` с пресетом `MS_WindBed_Sample` и добавьте компонент **`Wind Listener`**.
 
 ### Уровень 1 — Поющие предметы (10 мин)
 - Откройте **`Tools → Wind Reactor Setup`** → нажмите **Scan Current Scene** (или **Whole Project**) → выберите тонкие меши (провода, тросы, заборы, антенны, фонарные столбы, камыш) → задайте диаметр в мм, ось и (для тросов ЛЭП) собственную частоту `NaturalFrequency_Hz` → **Apply**.
@@ -160,8 +159,8 @@
 
 Чтобы порыв физически «накатывал» с наветренной стороны и уходил за спину:
 1. В **Project Settings → Plugins → Wind Field** укажите:
-   - **`Front Sound`** = `/Game/Audio/Metasounds/World/Ambience/MS_Amb_GustFront` (или ваш моно-MetaSound с интерфейсом `Wind`, читающий `Wind.FrontStrength`);
-   - **`Front Attenuation`** = `/Game/Audio/Mix/ATT_GustFront` (обязательно включите **Non-Spatialized Radius** `800 → 200 см`, иначе порыв будет ощущаться узкой точкой, пролетающей сквозь голову).
+   - **`Front Sound`** = `/WindField/MetaSounds/MS_Amb_GustFront` (или ваш моно-MetaSound с интерфейсом `Wind`, читающий `Wind.FrontStrength`);
+   - **`Front Attenuation`** = `/WindField/Audio/ATT_GustFront` (обязательно включите **Non-Spatialized Radius** `800 → 200 см`, иначе порыв будет ощущаться узкой точкой, пролетающей сквозь голову).
 2. Ставить актор в уровень не нужно — `UWindFieldSubsystem` сам создаёт, двигает и гасит 3D-слой на каждом фронте.
 
 ---
@@ -178,17 +177,14 @@
 
 ---
 
-## 10. Отладка, QA-инструменты и проверка громкости харнесом
+## 10. Отладка, QA-инструменты и замеры громкости
 
 ### Вживую в PIE
 - **`WindQA`** (актор `Wind Field QA Controls`): `I` — панель, `G`/`F` — A/B геометрии и фронтов, `T` — порыв сейчас, `R`/`N` — повтор/новый seed, `P` — переключение профиля, `Z`/`X` — сила, `V` — лучи/кольцо рельефа/рамки окон/линия фронта, `K` — `stat WindField`, `1–9` — прыжки по тестовым точкам.
-- **`AudioMonitor`** (актор `Audio Debug Monitor`, клавиша `M`): живые графики всех `Wind.*`, выходов графа `Dbg_*`, синхронный график `Gust sync`, RMS/Peak и 24-полосный спектр L/R.
 - **Консоль (`~`):** `wind.Debug 1/2`, `wind.Profile <Row>`, `wind.Intensity <0..1>`, `wind.TriggerGust`, `wind.Bypass.Geometry 0/1`, `wind.Bypass.Fronts 0/1`, `wind.Rooms 0/1`, `wind.Terrain 0/1`, `wind.Probe.Bench 500`.
 
-### Автоматический акустический харнес (запись WAV + BS.1770-4)
-Подробно — в [Acoustic-Harness.ru.md](Acoustic-Harness.ru.md). Вкратце:
-- Три готовые пешие тестовые карты: `L_WindField`, `L_Wind_UrbanRooms`, `L_Wind_TerrainStorm`.
-- Прогон бота (`TechSD_UE5/Scripts/run_wind_harness.py`) записывает `mix_ambience.wav` + `bed_wind.wav` + `telemetry.jsonl`, а [analyze_wind_run.py](file:///u:/UE5_Portfolio/tools/sound/analyze_wind_run.py) выдаёт отчёт с LUFS, True Peak, резкостью 2–5 кГц, щелчками и контрастами.
+### Замеры громкости (BS.1770-4)
+Результаты замеров ветра на тестовых сценах автора - в [Acoustic-Harness.ru.md](Acoustic-Harness.ru.md).
 - **Целевые ориентиры фонового ветра:** спокойное поле **−34…−28 LUFS**, пик порыва `M_max ≤ −18 LUFS` (`Default`) / `≤ −13 LUFS` (`Storm`), True Peak **≤ −6 dBTP** (`Default`) / **≤ −3 dBTP** (`Storm`), **0 клипов**.
 
 ---
@@ -201,5 +197,5 @@
 | В комнате громко, как на улице | Нет потолка или не закрыты стены (`Sky >= 0.3` или `OmniOpen >= 0.4`) | Проверьте `wind.Debug 2` — лучи вверх и по кругу должны упираться в коллизию `Visibility` |
 | На крыше 20 м ветер такой же, как внизу | Пол под зданием — Static Mesh без тега `WindGround` | Добавьте полу тег **`WindGround`** (Landscape распознаётся сам) |
 | Провод/антенна не поёт | Меш без простой коллизии, не размечен или лежит строго вдоль ветра | Проверьте `Tools → Wind Reactor Setup` и запустите **Validate Assets** на меше |
-| При порывах громкость зашкаливает | В профиле стоит `LoudnessFollowsWind = Natural` или в своём графе нет потолка `Level` | Переключите профиль на **`Gentle`** в *Wind Designer*, используйте `MS_WindBed_Sample` или проверьте прогоном `run_wind_harness.py` |
+| При порывах громкость зашкаливает | В профиле стоит `LoudnessFollowsWind = Natural` или в своём графе нет потолка `Level` | Переключите профиль на **`Gentle`** в *Wind Designer*, используйте `MS_WindBed_Sample` |
 | Ошибка валидации при сохранении ассета | Диаметр вне `0.5–100 мм`, `RayCount` не кратен 4 или `FrontSound` без интерфейса `Wind` | Прочитайте точную строку в **Message Log → Data Validation** |

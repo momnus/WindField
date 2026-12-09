@@ -225,7 +225,7 @@ dl.glossary dd { margin: 0; color: var(--muted); }
   <p class="caption">0.35 — это скорость в тени у пресета Default. Ручка «Укрытие стен» (глава 10) двигает её от 0.8 (стены почти не мешают) до 0.15 (за стеной почти тихо).</p>
 
   <div class="panel">
-    <h3>Что мы намерили в игре (1 декабря, сцена L_WindField)</h3>
+    <h3>Что мы намерили в игре (1 декабря, тестовая сцена автора)</h3>
     <div class="legend"><span><i style="background:var(--s1)"></i>левый канал</span><span><i style="background:var(--s2)"></i>правый канал</span></div>
     <div class="chart" id="chart-places"></div>
     <p class="caption">Громкость звука ветра на выходе, в dBFS: чем выше столбик, тем громче. Ветер ровный, порывы-фронты выключены, чтобы сравнивать только места.</p>
@@ -502,7 +502,7 @@ dl.glossary dd { margin: 0; color: var(--muted); }
   <div class="chapter-no">Глава 9</div>
   <h2>Как числа становятся звуком</h2>
   <div class="prose stack">
-    <p>Плагин только меряет и присылает числа. Звук из них делает MetaSound <code>MS_Amb_Wind</code>: он сглаживает числа (чтобы не было щелчков) и крутит ими громкость, фильтры и тона. Вот что куда идёт.</p>
+    <p>Плагин только меряет и присылает числа. Звук из них делает MetaSound-патч <code>MSP_WindGeometry</code>: он сглаживает числа (чтобы не было щелчков) и крутит ими громкость, фильтры и тона. Вот что куда идёт.</p>
   </div>
   <div class="panel">
     <div class="table-wrap">
@@ -652,7 +652,7 @@ dl.glossary dd { margin: 0; color: var(--muted); }
         <tr><td><strong>Особые состояния мира</strong></td><td>Автоматическое затухание под водой (<code>APhysicsVolume::bWaterVolume</code>), независимость от Slow-Mo (wall-clock <code>RealDeltaTime</code>), сброс сглаживателей при телепорте <code>&gt; 5 м</code> и плавный кроссфейд зон (<code>ZoneBlendTime_s = 1.5 с</code>) без сброса <code>Seed</code>.</td><td>Нет резких скачков при телепортах, замедлении времени, нырянии в воду и пересечении границ <code>AWindZone</code>.</td></tr>
         <tr><td><strong>Геймплей и визуал (MPC/Niagara)</strong></td><td>Делегаты <code>OnShelterStateChanged(bInRoom, Exposure)</code> и <code>OnGustHitListener(Strength)</code>; <code>ListenerExposure</code> пишется в <code>WindFrontLateral.W</code> (<code>MPC_Wind</code> + Niagara).</td><td>Стелс, костры и тряска камеры реагируют на порывы и укрытия, а снег/пыль и трава у камеры затихают внутри помещений.</td></tr>
         <tr><td><strong>Shipping и Editor UX</strong></td><td><code>#if !UE_BUILD_SHIPPING</code> на дебаге, читах и <code>AWindFieldQAControls</code>; цветные рамки и стрелка <code>BaseYaw_deg</code> у <code>AWindZone</code>; кнопка <strong>Tools → Wind Field → Setup Wind in Current Level</strong>.</td><td>Чистая сборка <code>Win64 Shipping</code> без утечки QA-инструментов и настройка ветра на новой карте в один клик.</td></tr>
-        <tr><td><strong>Сложные интерьеры и v2.1–2.2</strong></td><td>5-лучевой конус неба (<code>SkyConeAngle_deg = 25°</code>), 1-Bounce связанные комнаты (<code>SecondaryOpeningScale = 0.35</code>), закрытое стекло (<code>AcousticTransmission</code>), высокие окна (<code>+25°</code>), подземелья (<code>bSubterranean</code>), стерео-хор (<code>EdgeSigL/R</code> в <code>MS_Amb_Wind</code>, <code>MSP_WindGeometry</code> и <code>MS_WindBed_Sample</code>), TPS <code>CharacterPositionCameraRotation</code>, направленный Вентури (<code>ChannelVenturiMax = 1.20×</code>), плавный <code>SetProfileRow(Row, BlendTime_s)</code>, <code>SampleWindWithShelter</code>, <code>UWindAudioDriverComponent</code>, авто-подписка World Partition / PCG (<code>OnActorSpawned</code>) и гашение скорости кабины (<code>MovementAirflowScale</code>).</td><td>Балконы под козырьком громче комнат (<code>+4.5 LU</code>), закрытые стёкла мягко дышат ветром с панорамой, костры/листва слышат укрытия, погода плавно переходит в шторм, а плагин собирается автономно через <code>RunUAT BuildPlugin</code>.</td></tr>
+        <tr><td><strong>Сложные интерьеры и v2.1–2.2</strong></td><td>5-лучевой конус неба (<code>SkyConeAngle_deg = 25°</code>), 1-Bounce связанные комнаты (<code>SecondaryOpeningScale = 0.35</code>), закрытое стекло (<code>AcousticTransmission</code>), высокие окна (<code>+25°</code>), подземелья (<code>bSubterranean</code>), стерео-хор (<code>EdgeSigL/R</code> в <code>MSP_WindGeometry</code> и <code>MS_WindBed_Sample</code>), TPS <code>CharacterPositionCameraRotation</code>, направленный Вентури (<code>ChannelVenturiMax = 1.20×</code>), плавный <code>SetProfileRow(Row, BlendTime_s)</code>, <code>SampleWindWithShelter</code>, <code>UWindAudioDriverComponent</code>, авто-подписка World Partition / PCG (<code>OnActorSpawned</code>) и гашение скорости кабины (<code>MovementAirflowScale</code>).</td><td>Балконы под козырьком громче комнат (<code>+4.5 LU</code>), закрытые стёкла мягко дышат ветром с панорамой, костры/листва слышат укрытия, погода плавно переходит в шторм, а плагин собирается автономно через <code>RunUAT BuildPlugin</code>.</td></tr>
       </tbody>
     </table>
     </div>
@@ -660,7 +660,7 @@ dl.glossary dd { margin: 0; color: var(--muted); }
 
   <div class="panel">
     <h3>Калькулятор резонанса комнаты (Гельмгольц)</h3>
-    <p class="caption">Обычная комната с окном резонирует на 5–20 Гц — это не слышимый тон, а низкочастотная пульсация («буханье», как в машине с приоткрытым окном). В графе <code>MS_Amb_Wind</code> при <code>f &lt; 30 Гц</code> работает амплитудная пульсация (LFO), а при <code>f ≥ 30 Гц</code> — резонансный полосовой гул (SVF). Покрути размеры комнаты и окна:</p>
+    <p class="caption">Обычная комната с окном резонирует на 5–20 Гц — это не слышимый тон, а низкочастотная пульсация («буханье», как в машине с приоткрытым окном). В патче <code>MSP_WindGeometry</code> при <code>f &lt; 30 Гц</code> работает амплитудная пульсация (LFO), а при <code>f ≥ 30 Гц</code> — резонансный полосовой гул (SVF). Покрути размеры комнаты и окна:</p>
     <div class="controls">
       <label for="hm-v">Объём комнаты: <span id="hm-v-out" class="mono">57.5 м³</span>
         <input type="range" id="hm-v" min="10" max="250" step="2.5" value="57.5"></label>
@@ -672,9 +672,9 @@ dl.glossary dd { margin: 0; color: var(--muted); }
     <div class="readout">
       <div><b id="hm-f">—</b><span>частота Гельмгольца f</span></div>
       <div><b id="hm-leff">—</b><span>эффективная длина горла L_eff</span></div>
-      <div><b id="hm-mode">—</b><span>режим в MS_Amb_Wind</span></div>
+      <div><b id="hm-mode">—</b><span>режим в MSP_WindGeometry</span></div>
     </div>
-    <p class="caption">Формула: <code>f = (343 / 2π) · √(A / (V · L_eff))</code>, где <code>L_eff = стена + 1.7 · √(A / π)</code>. Значения по умолчанию — тестовая комната <code>room_upwind</code> в <code>L_WindField</code> (<code>f = 8.35 Гц</code>).</p>
+    <p class="caption">Формула: <code>f = (343 / 2π) · √(A / (V · L_eff))</code>, где <code>L_eff = стена + 1.7 · √(A / π)</code>. Значения по умолчанию — тестовая комната автора (<code>f = 8.35 Гц</code>).</p>
   </div>
 
   <div class="panel">
@@ -753,7 +753,7 @@ dl.glossary dd { margin: 0; color: var(--muted); }
   <div class="chapter-no">Глава 12</div>
   <h2>Сколько это стоит компьютеру</h2>
   <div class="prose stack">
-    <p>В сцене <code>L_WindField</code> 173+ поющих предмета (144 из них — штыри тростника в одном HISM), тестовый рельеф и 4 комнаты. Мир поделён на клетки 20 × 20 м, кольцо рельефа и уточнение проёмов работают с бюджетом 1 Гц (снаружи трасс по комнатам 0).</p>
+    <p>В тестовой сцене автора 173+ поющих предмета (144 из них — штыри тростника в одном HISM), тестовый рельеф и 4 комнаты. Мир поделён на клетки 20 × 20 м, кольцо рельефа и уточнение проёмов работают с бюджетом 1 Гц (снаружи трасс по комнатам 0).</p>
   </div>
   <div class="stats">
     <div><b>0.015–0.024 мс</b><span>замер <code>wind.Probe.Bench 500</code> (цель &lt; 0.1 мс)</span></div>

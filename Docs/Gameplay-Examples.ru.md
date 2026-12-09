@@ -2,7 +2,7 @@
 
 [README плагина](../README.ru.md) · [Интерактивное объяснение](WindField-Explained.html) · [Акустический харнес](Acoustic-Harness.ru.md)
 
-Готовые рецепты для Blueprint и C++ по всем 6 сценариям интеграции, плюс интерактивная демо-карта **`/Game/Maps/L_Wind_GameplayShowcase`** (собирается скриптом `TechSD_UE5/Scripts/build_wind_gameplay_showcase.py`).
+Готовые рецепты для Blueprint и C++ по всем 6 сценариям интеграции.
 
 ---
 
@@ -203,20 +203,3 @@ void AMyVehicle::OnDriverExited(APawn* Driver)
     }
 }
 ```
-
----
-
-## 7. Живая демо-сцена `/Game/Maps/L_Wind_GameplayShowcase`
-
-Открой карту `/Game/Maps/L_Wind_GameplayShowcase` в UE5 и нажми **Play** (клавиши **`1`–`8`** для прыжков, **`I`** — дебаг-панель с `PERF CPU/GPU/RAM`, **`V`** — визуализация лучей и зон):
-
-| Клавиша | Зона | Что демонстрирует |
-|---|---|---|
-| **`1`** | `1_Foliage_AudioDriver` | Реальные 3D-кусты `SM_Bush` с материалом `M_WindFoliage` (текстуры `T_Bush_D`/`T_Bush_N` + WPO-раскачка и трепет листьев от `MF_WindFront`) + `UWindAudioDriverComponent` (`SW_WindFoliage_Loop`): открытый куст vs куст за бетонной стеной |
-| **`2`** | `2a_Open_Window_Room` | Комната с открытым наветренным окном |
-| **`3`** | `2b_Closed_Glass_Room` | Такая же комната с закрытым стеклом (`AcousticTransmission = 0.35`, `Porosity = 0.0` — глухой направленный ветер без щелевого свиста) |
-| **`4`** | `3_Calm_Zone` | `AWindZone` с профилем `Calm` — пройди на юг в `4_Storm_Zone` и послушай плавный кроссфейд `1.5 с` |
-| **`5`** | `4_Storm_Zone` | `AWindZone` с профилем `Storm` (`Intensity = 0.90`) + Niagara-эмиттер бури + принудительный порыв по `T` |
-| **`6`** | `5_Venturi_Alley_Stereo` | Узкий продольный переулок (эффект Вентури `×1.20`) с реакторами `SM_WindRod` для проверки TPS и стерео-хора |
-| **`7`** | `7_Vehicle_Cabin` | Интерактивная машина `AWindShowcaseVehicle` на 150-метровой трассе: **`E`** сесть/выйти, **`WASD` + `Space`** разгон до 120 км/ч, **`U`** опустить/поднять стёкла (`MovementAirflowScale` `0.0 → 0.55`), **`O`** открыть/закрыть крышу-кабриолет (`1.0`). Лобовое и боковые стёкла имеют `WindObstacleUserData` (`AcousticTransmission = 0.35`). |
-| **`8`** | `8_Niagara_WindVFX` | Кейс Niagara VFX: `NiagaraActor` с `/Game/VFX/NS_WindLeaves` и спрайтовым материалом `M_WindLeafSprite` (подключён к `MF_WindFront` / `MPC_Wind`) — открытый эмиттер vs укрытый за бетонной стеной + эмиттер в `Storm`-зоне. |

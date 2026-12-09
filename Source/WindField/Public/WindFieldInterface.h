@@ -15,8 +15,8 @@ class USoundBase;
  * interfaces have no update transform, so nothing upgrades an asset on load. The editor still tries to
  * on every load and logs a handled ensure for a sound below the latest version (MetasoundAssetBase.cpp,
  * "was out-of-date but interface failed to be updated"); the sound plays as before. New inputs go into a
- * new minor version, never into an existing one, and every older sound is migrated right after with
- * TechSD_UE5/Scripts/migrate_wind_interface.py (README, "Interface versions").
+ * new minor version, never into an existing one, and every older sound is migrated right after
+ * (README, "Interface versions").
  *
  *   1.0  ten inputs, Intensity .. FrontStrength.
  *   1.1  1.0 + Edge2/Edge3 (second and third singing reactor), GustEnvelope, Opening, RoomResonance.

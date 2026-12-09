@@ -4,6 +4,8 @@
 
 Воспроизводимый пайплайн объективной и слуховой проверки плагина **Wind Field** в реальном движении (PIE): бот проходит пешие маршруты, записывает битово чистые WAV-файлы и синхронную телеметрию 20 Гц, а офлайн-анализатор проверяет громкость (ITU-R BS.1770-4), True Peak (4×), резкость спектра, щелчки переходов и акустические контрасты.
 
+> Харнес и тестовые уровни относятся к рабочему проекту автора и в плагин не входят. Эта страница фиксирует, как ветер измеряли и калибровали. `MS_Amb_Wind` в таблицах - процедурный эталонный ветер из того проекта, а `MS_Amb_Wind_Sample` - его пресет шаблона `MS_WindBed_Sample`, который входит в плагин.
+
 ---
 
 ## 1. Почему ветер в играх должен оставаться фоном и что исправлено
@@ -17,10 +19,10 @@
 4. **Линейный подъём панорамы (`1.5 / 0.3`)** и отсутствие потолка на `Level` → сырой выход `MS_Amb_Wind` уходил в цифровой клиппинг (`+0.22 dBTP`, 5 клипов).
 5. **3D-слой `MS_Amb_GustFront` (`Gain_dB = -3`, `S` без clamp):** на сильных порывах `Rustle × S²` добавлял до `+3.6 LU` поверх 2D-основы.
 
-### Применённая калибровка (воспроизводится скриптами)
-- **`ready-to-import/v2/DT_WindProfile.csv`** (`reimport_wind_profile.py`): `LoudnessFollowsWind = Gentle` (`LoudnessExponent = 1`, +6 дБ на удвоение вместо +12 дБ; режим `Natural` остаётся доступен в *Wind Designer*).
-- **`MS_Amb_Wind`** (`Scripts/calibrate_wind_mix.py`) и **`MSP_WindGeometry`** (`Scripts/make_wind_patch.py`): `FrontBoost = 0.30`, `Gain_dB = 9.0`, `Brightness_Hz = 950`, `Clamped = True` на LPF тела (`0.70…1.75`), constant-power баланс `1.18…0.50`, мягкий потолок `Level` (`Clamp 0…0.85`) и потолок 3-голосного хора (`EdgeLevel = 0.16`, `EdgeGain Clamp 0…0.35`).
-- **`MS_Amb_GustFront`** (`Scripts/make_wind_gust_front.py`): `Gain_dB = -10.0`, `Flutter = 0.25`, `Clamp(S, 0…1)`.
+### Применённая калибровка
+- **Таблица профилей ветра:** `LoudnessFollowsWind = Gentle` (`LoudnessExponent = 1`, +6 дБ на удвоение вместо +12 дБ; режим `Natural` остаётся доступен в *Wind Designer*).
+- **`MS_Amb_Wind`** и **`MSP_WindGeometry`**: `FrontBoost = 0.30`, `Gain_dB = 9.0`, `Brightness_Hz = 950`, `Clamped = True` на LPF тела (`0.70…1.75`), constant-power баланс `1.18…0.50`, мягкий потолок `Level` (`Clamp 0…0.85`) и потолок 3-голосного хора (`EdgeLevel = 0.16`, `EdgeGain Clamp 0…0.35`).
+- **`MS_Amb_GustFront`**: `Gain_dB = -10.0`, `Flutter = 0.25`, `Clamp(S, 0…1)`.
 
 ---
 
@@ -28,7 +30,7 @@
 
 Запись двух потоков одновременно:
 - **`mix_ambience.wav`** — сабмикс `SMX_Ambience` (`MS_Amb_Wind` + 3D `MS_Amb_GustFront`);
-- **`bed_wind.wav`** — прямой 32-bit float дамп `MS_Amb_Wind` из `AAudioDebugMonitor::StartWavCapture`.
+- **`bed_wind.wav`** — прямой 32-bit float дамп `MS_Amb_Wind`.
 
 | Сцена / сценарий | Прогон | Вердикт | Int LUFS (`mix`) | `M_max` (`mix`) | True Peak (`mix`) | True Peak (`bed`) | Клипы (`bed`) | Скачок `M_max` к открытому полю | Контрасты (укрытия / комнаты / рельеф) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
@@ -53,31 +55,12 @@
 
 ---
 
-## 3. Пешие тестовые сцены
+## 3. Тестовые сцены
 
-Пересобираются одной командой (`TechSD_UE5/Scripts/build_wind_test_scenes.py` без `-nullrhi`):
-1. **`/Game/Maps/L_WindField`** — главная витрина (~173 реактора, 7 зон, этапы A–E + добавлен пеший пандус `A_Building_Ramp` на крышу 20 м здания).
-2. **`/Game/Maps/L_Wind_UrbanRooms`** — компактный городской полигон: площадь → забор 1 м → стена 8 м → сквозной забор 3 м (пористость `0.4`) → городской каньон с проводами → 4 комнаты `5×5×3 м` (окно к ветру, окно по ветру, глухая, дверная щель `2.5 см`) → пеший пандус на крышу 20 м с антенной.
-3. **`/Game/Maps/L_Wind_TerrainStorm`** — полигон рельефа и шторма: плоский `WindGround` → наветренный склон → гребень `+20 м` с ЛЭП (lock-in резонанс) → подветренный склон → низина `−18 м` с пешими спусками → поле штырей HISM (100 × 2 мм, хор 3 голосов) → `Zone_Storm` (`Storm`, `I = 0.90`) с эстакадами и мачтами.
-4. **`/Game/Maps/L_Wind_ChaosStress`** (`build_wind_stress_scenes.py`) — 11 стресс-сценариев: поворот головы среди колонн, 85%-пористая клетка, порог двери, глухой 16 м внутренний коридор, уличная дверь под 2.8 м козырьком, комната с двумя щелями 2+3 см, 5-этажная башня с перекрытиями, равноприоритетные `City`/`Storm` зоны, штормовой каньон со 160+ реакторами и 2 перекрывающимися фронтами, 15 м телепорт бункер → +22 м гребень.
-5. **`/Game/Maps/L_Wind_Empty`** (`build_wind_stress_scenes.py`) — почти пустой мир без `WindDirectionalSource` и `WindGround` с краем пола над пустотой (проверка спектрального баланса и void-фолбэка).
-6. **`/Game/Maps/L_Wind_ComplexBuilding`** (`build_wind_building_scene.py`) — 4-этажное здание: зал с 6 окнами, 1-Bounce смежные комнаты, комната с закрытым панорамным стеклом (`AcousticTransmission = 0.35`), наветренный балкон под козырьком, щели на 1F/4F, световой люк на крыше и подвал с форточкой (`bSubterranean`).
-
----
-
-## 4. Как запустить харнес и послушать записи
-
-1. **Прогон в PIE** (записывает `mix_ambience.wav`, `bed_wind.wav` и `telemetry.jsonl` в `TechSD_UE5/Saved/WindHarness/<scenario>_<tag>/` на диске `U:`):
-```powershell
-& "<UE_5.5>\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "<ProjectRoot>\TechSD_UE5\TechSD_UE5.uproject" /Game/Maps/L_Wind_UrbanRooms `
-  -ExecCmds="py <ProjectRoot>/TechSD_UE5/Scripts/run_wind_harness.py --scenario urban_rooms --tag test" `
-  -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0 -nosplash -nop4
-```
-Доступные сценарии: `main_walk` (`/Game/Maps/L_WindField`), `urban_rooms` (`/Game/Maps/L_Wind_UrbanRooms`), `terrain_storm` (`/Game/Maps/L_Wind_TerrainStorm`), `chaos_stress` (`/Game/Maps/L_Wind_ChaosStress`), `empty_baseline` (`/Game/Maps/L_Wind_Empty`), `complex_building` (`/Game/Maps/L_Wind_ComplexBuilding`).
-
-2. **Офлайн-анализ записанного прогона** (формирует `report.md` и `report.json` с таймкодами пиков):
-```powershell
-py -3 <ProjectRoot>/tools/sound/analyze_wind_run.py <ProjectRoot>/TechSD_UE5/Saved/WindHarness/urban_rooms_test --profile City
-```
-Для проверки самого анализатора: `py -3 <ProjectRoot>/tools/sound/analyze_wind_run.py --self-test`.
+Что находится в сценах, по которым получены строки таблицы:
+1. **`L_WindField`** — главная витрина (~173 реактора, 7 зон, этапы A–E + добавлен пеший пандус `A_Building_Ramp` на крышу 20 м здания).
+2. **`L_Wind_UrbanRooms`** — компактный городской полигон: площадь → забор 1 м → стена 8 м → сквозной забор 3 м (пористость `0.4`) → городской каньон с проводами → 4 комнаты `5×5×3 м` (окно к ветру, окно по ветру, глухая, дверная щель `2.5 см`) → пеший пандус на крышу 20 м с антенной.
+3. **`L_Wind_TerrainStorm`** — полигон рельефа и шторма: плоский `WindGround` → наветренный склон → гребень `+20 м` с ЛЭП (lock-in резонанс) → подветренный склон → низина `−18 м` с пешими спусками → поле штырей HISM (100 × 2 мм, хор 3 голосов) → `Zone_Storm` (`Storm`, `I = 0.90`) с эстакадами и мачтами.
+4. **`L_Wind_ChaosStress`** — 11 стресс-сценариев: поворот головы среди колонн, 85%-пористая клетка, порог двери, глухой 16 м внутренний коридор, уличная дверь под 2.8 м козырьком, комната с двумя щелями 2+3 см, 5-этажная башня с перекрытиями, равноприоритетные `City`/`Storm` зоны, штормовой каньон со 160+ реакторами и 2 перекрывающимися фронтами, 15 м телепорт бункер → +22 м гребень.
+5. **`L_Wind_Empty`** — почти пустой мир без `WindDirectionalSource` и `WindGround` с краем пола над пустотой (проверка спектрального баланса и void-фолбэка).
+6. **`L_Wind_ComplexBuilding`** — 4-этажное здание: зал с 6 окнами, 1-Bounce смежные комнаты, комната с закрытым панорамным стеклом (`AcousticTransmission = 0.35`), наветренный балкон под козырьком, щели на 1F/4F, световой люк на крыше и подвал с форточкой (`bSubterranean`).

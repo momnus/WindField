@@ -34,7 +34,7 @@ These work, but more coarsely than the real thing.
 
 All stages of `plans/wind-physics-2.md` (0, A, B, C, D, E) are implemented:
 
-1. ~~**`Wind` interface 1.1 next to 1.0**~~ — done: side-by-side registration with `migrate_wind_interface.py` keeping every wire; sounds on 1.0 keep working.
+1. ~~**`Wind` interface 1.1 next to 1.0**~~ — done: side-by-side registration; sounds on 1.0 keep working.
 2. ~~**Obstacle height and lee length**~~ — done: the lee follows obstacle height and porosity, a low ray sees
    fences, the height counts from the terrain, and the displacement height shapes the profile among trees and houses.
 3. ~~**Singing realism**~~ — done: natural frequency and vortex lock-in per mesh (`d_eff` keeps the locked note stable

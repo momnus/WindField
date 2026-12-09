@@ -4,6 +4,8 @@
 
 Reproducible PIE walkthrough harness and offline ITU-R BS.1770-4 / psychoacoustic QA pipeline for **Wind Field**: drives a pawn continuously across walkable test routes, captures bit-exact dual WAV streams + 20 Hz telemetry, and validates loudness headroom, gust surge, spectral harshness, transition artifacts, and spatial/acoustic contrasts.
 
+> The harness and the test levels belong to the author's development project and are not shipped with the plugin. This page records how the wind was measured and calibrated. `MS_Amb_Wind` in the tables is that project's procedural reference wind bed, and `MS_Amb_Wind_Sample` is its preset of the shipped `MS_WindBed_Sample` template.
+
 ---
 
 ## 1. Background Game-Wind Calibration
@@ -17,16 +19,16 @@ Physical wind buffeting on a microphone ($p \propto \rho U^2$, +12 dB per speed 
 4. **Linear pan boost (`1.5 / 0.3`) and no `Level` ceiling:** raw `MS_Amb_Wind` clipped (`+0.22 dBTP`, 5 clips).
 5. **3D `MS_Amb_GustFront` (`Gain_dB = -3`, unclamped `S`):** added up to `+3.6 LU` of high-frequency `S²` rustle on top of the 2D bed.
 
-### Applied calibration (scripted & reproducible)
-- **`DT_WindProfile.csv`** (`reimport_wind_profile.py`): `LoudnessFollowsWind = Gentle` (`LoudnessExponent = 1`; `Natural` remains available in *Wind Designer*).
-- **`MS_Amb_Wind`** (`Scripts/calibrate_wind_mix.py`) & **`MSP_WindGeometry`** (`Scripts/make_wind_patch.py`): `FrontBoost = 0.30`, `Gain_dB = 9.0`, `Brightness_Hz = 950`, clamped Body LPF `MapRange` (`0.70…1.75`), balanced panning (`1.18…0.50`), `Level` ceiling `Clamp(0…0.85)`, and 3-voice chorus ceiling (`EdgeLevel = 0.16`, `EdgeGain Clamp(0…0.35)`).
-- **`MS_Amb_GustFront`** (`Scripts/make_wind_gust_front.py`): `Gain_dB = -10.0`, `Flutter = 0.25`, `Clamp(S, 0…1)`.
+### Applied calibration
+- **Wind profile table:** `LoudnessFollowsWind = Gentle` (`LoudnessExponent = 1`; `Natural` remains available in *Wind Designer*).
+- **`MS_Amb_Wind`** & **`MSP_WindGeometry`**: `FrontBoost = 0.30`, `Gain_dB = 9.0`, `Brightness_Hz = 950`, clamped Body LPF `MapRange` (`0.70…1.75`), balanced panning (`1.18…0.50`), `Level` ceiling `Clamp(0…0.85)`, and 3-voice chorus ceiling (`EdgeLevel = 0.16`, `EdgeGain Clamp(0…0.35)`).
+- **`MS_Amb_GustFront`**: `Gain_dB = -10.0`, `Flutter = 0.25`, `Clamp(S, 0…1)`.
 
 ---
 
 ## 2. Before / After Walkthrough Measurements (48 kHz, BS.1770-4)
 
-Dual capture: `mix_ambience.wav` (`SMX_Ambience` = `MS_Amb_Wind` + 3D `MS_Amb_GustFront`) and `bed_wind.wav` (isolated 32-bit float stereo output of `MS_Amb_Wind` via `AAudioDebugMonitor::StartWavCapture`).
+Dual capture: `mix_ambience.wav` (`SMX_Ambience` = `MS_Amb_Wind` + 3D `MS_Amb_GustFront`) and `bed_wind.wav` (isolated 32-bit float stereo output of `MS_Amb_Wind`).
 
 | Scene / Scenario | Pass | Verdict | Int LUFS (`mix`) | `M_max` (`mix`) | True Peak (`mix`) | True Peak (`bed`) | Clips (`bed`) | Gust surge vs open | Acoustic contrasts |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
@@ -48,25 +50,12 @@ Zero sample clicks, zero abrupt 50 ms envelope jumps, DC `< 0.0003`, stereo corr
 
 ---
 
-## 3. Walkable Test Scenes & CLI Usage
+## 3. Test Scenes
 
-Rebuild the walkable test scenes via `TechSD_UE5/Scripts/build_wind_test_scenes.py` and the two extreme diagnostic scenes via `TechSD_UE5/Scripts/build_wind_stress_scenes.py` (without `-nullrhi`):
-- `/Game/Maps/L_WindField` — main showcase (+ walkable 20 m rooftop ramp `A_Building_Ramp`).
-- `/Game/Maps/L_Wind_UrbanRooms` — open plaza, 1 m fence vs 8 m wall, 3 m slatted fence (`Porosity 0.4`), urban canyon + cables, 4 rooms (upwind/downwind/closed/2.5 cm door slit), walkable 20 m rooftop + antenna.
-- `/Game/Maps/L_Wind_TerrainStorm` — flat `WindGround`, windward slope, +20 m crest + power-line lock-in, lee slope, −18 m hollow basin with walkable ramps, 100-rod HISM chorus, and `Zone_Storm` (`Storm`, `I = 0.90`).
-- `/Game/Maps/L_Wind_ChaosStress` — 11 stress cases: head-spin pillar cluster, 85%-porous cage, doorway threshold, sealed 16 m interior hallway, 2.8 m covered porch overhang, dual-slit Helmholtz room, 5-storey multi-slab tower, equal-priority overlapping `City`/`Storm` zones, 160+ reactor Storm canyon with 2 overlapping fronts, and 15 m bunker-to-ridge teleport snap.
-- `/Game/Maps/L_Wind_Empty` — minimal world without `WindDirectionalSource`/`WindGround`, testing empty-field spectral balance and void height fallback.
-- `/Game/Maps/L_Wind_ComplexBuilding` (`build_wind_building_scene.py`) — 4-storey multi-room building with multi-window hall, 1-bounce coupled inner rooms, closed panoramic glass (`AcousticTransmission = 0.35`), covered upwind balcony, high-floor slits, rooftop skylight, and subterranean basement with high hopper window.
-
-Available `--scenario` values: `main_walk`, `urban_rooms`, `terrain_storm`, `chaos_stress`, `empty_baseline`, `complex_building`.
-
-```powershell
-# 1. Run PIE walkthrough (writes WAVs + telemetry.jsonl to TechSD_UE5/Saved/WindHarness/<scenario>_<tag>/)
-& "<UE_5.5>\Engine\Binaries\Win64\UnrealEditor.exe" `
-  "<ProjectRoot>\TechSD_UE5\TechSD_UE5.uproject" /Game/Maps/L_Wind_UrbanRooms `
-  -ExecCmds="py <ProjectRoot>/TechSD_UE5/Scripts/run_wind_harness.py --scenario urban_rooms --tag test" `
-  -ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0 -nosplash -nop4
-
-# 2. Run offline BS.1770-4 / True Peak / artifact analysis
-py -3 <ProjectRoot>/tools/sound/analyze_wind_run.py <ProjectRoot>/TechSD_UE5/Saved/WindHarness/urban_rooms_test --profile City
-```
+What the scenes behind the table rows contain:
+- `L_WindField` — main showcase (+ walkable 20 m rooftop ramp `A_Building_Ramp`).
+- `L_Wind_UrbanRooms` — open plaza, 1 m fence vs 8 m wall, 3 m slatted fence (`Porosity 0.4`), urban canyon + cables, 4 rooms (upwind/downwind/closed/2.5 cm door slit), walkable 20 m rooftop + antenna.
+- `L_Wind_TerrainStorm` — flat `WindGround`, windward slope, +20 m crest + power-line lock-in, lee slope, −18 m hollow basin with walkable ramps, 100-rod HISM chorus, and `Zone_Storm` (`Storm`, `I = 0.90`).
+- `L_Wind_ChaosStress` — 11 stress cases: head-spin pillar cluster, 85%-porous cage, doorway threshold, sealed 16 m interior hallway, 2.8 m covered porch overhang, dual-slit Helmholtz room, 5-storey multi-slab tower, equal-priority overlapping `City`/`Storm` zones, 160+ reactor Storm canyon with 2 overlapping fronts, and 15 m bunker-to-ridge teleport snap.
+- `L_Wind_Empty` — minimal world without `WindDirectionalSource`/`WindGround`, testing empty-field spectral balance and void height fallback.
+- `L_Wind_ComplexBuilding` — 4-storey multi-room building with multi-window hall, 1-bounce coupled inner rooms, closed panoramic glass (`AcousticTransmission = 0.35`), covered upwind balcony, high-floor slits, rooftop skylight, and subterranean basement with high hopper window.
