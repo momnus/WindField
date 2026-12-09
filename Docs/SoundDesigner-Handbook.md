@@ -13,7 +13,7 @@ The plugin ships with a portable sample-based MetaSound template: **`/WindField/
 1. **Prepare a seamless stereo looping WAV** (20–60 s, normalized around **−26…−24 LUFS**, steady bed without mic-clipping hits).
 2. Enable **Content Browser → Settings → Show Plugin Content**, open `Plugins/WindField Content/MetaSounds/`.
 3. Right-click **`MS_WindBed_Sample` → Create MetaSound Source Preset**, move it to your project (e.g. `MS_Wind_Forest`, `MS_Wind_Desert`, `MS_Wind_City`).
-   *(The template ships pre-wired with a custom seamless stereo wind example at `/WindField/Audio/SW_WindBed_Example` (16 s, 48 kHz, -18 LUFS, looping) so it plays out of the box.)*
+   *(The template ships pre-wired with a custom seamless stereo wind example at `/WindField/Audio/SW_WindBed_Example` (16 s, 48 kHz, -18 LUFS, looping) so it plays out of the box; a ready-to-play preset `/WindField/MetaSounds/MS_Amb_Wind_Sample` ships too, with no Sound Class assigned.)*
 4. Open the preset → **Members → Inputs → `WindLoop`** → check **Override Inherited Default** → assign your WAV. Assign your ambience **Sound Class** (leave Attenuation empty for 2D bed).
 5. Tune the 6 designer inputs:
    - `Brightness_Hz` (`1400` default) — base LPF cutoff (opens on gusts, darkens in shelter).
@@ -42,12 +42,12 @@ Open **`Tools → Wind Designer`** (live-edits while PIE is running!):
 - Keep **`Loudness follows wind = Gentle`** (+6 dB/doubling) for balanced game ambience; use `Natural` (+12 dB/doubling) only if you explicitly want strong microphone-style buffeting.
 - Tag non-Landscape ground static meshes with **`WindGround`** so rooftop height, subterranean detection (`bSubterranean`), and terrain relief (crests/hollows) work accurately. Add **`Wind Obstacle User Data`** (`Porosity = 0.35..0.55`) to slatted fences/hedges, or **`AcousticTransmission = 0.35`** (`Porosity = 0`) to closed glass windows so rooms breathe muffled low-frequency wind toward the glass.
 - For 3rd-person games, set `Wind Listener` → **`Probe Origin = CharacterPositionCameraRotation`** (probing room/shelter at the character's head while stereo-panning from camera rotation).
-- In `MSP_WindGeometry` (v2.1), the 3-voice singing chorus is stereo-panned per voice (`EdgePan`, `Edge2Pan`, `Edge3Pan` → `EdgeSigL`/`EdgeSigR`), canopies/balconies use a 5-ray upward sky cone (`SkyConeAngle_deg`), adjacent windowed rooms bleed through doorways (`1-Bounce`, `SecondaryOpeningScale = 0.35`), and narrow canyons aligned with the wind apply longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20`).
+- In `MS_Amb_Wind` / `MSP_WindGeometry` (v2.1), the 3-voice singing chorus is stereo-panned per voice (`EdgePan`, `Edge2Pan`, `Edge3Pan` → `EdgeSigL`/`EdgeSigR`), canopies/balconies use a 5-ray upward sky cone (`SkyConeAngle_deg`), adjacent windowed rooms bleed through doorways (`1-Bounce`, `SecondaryOpeningScale = 0.35`), and narrow canyons aligned with the wind apply longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20`).
 - For 3D travelling gusts, assign **`Front Sound`** (`MS_Amb_GustFront`) and **`Front Attenuation`** (`ATT_GustFront` with Non-Spatialized Radius `800 → 200 cm`) in Project Settings.
 
 ---
 
 ## 4. Verification & QA
 
-- **In-editor:** `WindFieldQAControls` (`I`, `G/F`, `T`, `P`, `V`, `K`, `1–9`), Gameplay Debugger (`WindField`), and **Validate Assets**.
-- **Measured results:** see [Acoustic-Harness.md](Acoustic-Harness.md) for loudness, True Peak and artifact measurements of the wind across the author's test scenes.
+- **In-editor:** `WindFieldQAControls` (`I`, `G/F`, `T`, `P`, `V`, `K`, `1–9`), `AudioDebugMonitor` (`M`), Gameplay Debugger (`WindField`), and **Validate Assets**.
+- **Measured results:** see [Acoustic-Harness.md](Acoustic-Harness.md) for loudness, True Peak and artifact measurements across the demo maps in `/WindField/Demo/Maps`.

@@ -9,7 +9,7 @@
 ## Содержание
 1. [Как устроен плагин за 1 минуту](#1-как-устроен-плагин-за-1-минуту)
 2. [Быстрый старт: ветер на своём WAV-сэмпле за 5 минут (`MS_WindBed_Sample`)](#2-быстрый-старт-ветер-на-своём-wav-сэмпле-за-5-минут-ms_windbed_sample)
-3. [Два способа сделать звук ветра (сэмпл vs свой граф)](#3-два-способа-сделать-звук-ветра)
+3. [Три способа сделать звук ветра (сэмпл vs процедурный vs свой граф)](#3-три-способа-сделать-звук-ветра)
 4. [Пошаговая настройка уровня (Уровни внедрения 0 → 3)](#4-пошаговая-настройка-уровня-уровни-0--3)
 5. [Настройка характера ветра в `Wind Designer` и рецепты биомов](#5-настройка-характера-ветра-в-wind-designer-и-рецепты-биомов)
 6. [Поющие предметы (провода, антенны, заборы) через `Wind Reactor Setup`](#6-поющие-предметы-через-wind-reactor-setup)
@@ -44,7 +44,7 @@
 2. Откройте папку `Plugins/WindField Content/MetaSounds/`.
 3. ПКМ по **`MS_WindBed_Sample`** → **Create MetaSound Source Preset**.
 4. Перенесите пресет в папку вашего проекта (например, `Content/Audio/Wind/`) и назовите по биому: `MS_Wind_Forest`, `MS_Wind_Desert`, `MS_Wind_City`.
-   *(В плагине в `WindLoop` уже подставлен кастомный пример **`/WindField/Audio/SW_WindBed_Example`**, так что `MS_WindBed_Sample` звучит сразу «из коробки».)*
+   *(В плагине в `WindLoop` уже подставлен кастомный пример **`/WindField/Audio/SW_WindBed_Example`**, так что `MS_WindBed_Sample` звучит сразу «из коробки». Готовый пресет `/WindField/MetaSounds/MS_Amb_Wind_Sample` тоже лежит в плагине, Sound Class у него не назначен.)*
 
 ### Шаг 3. Назначьте волну и маршрутизацию
 1. Откройте ваш пресет. Граф серый (наследуется от шаблона) — править провода не нужно.
@@ -72,12 +72,13 @@
 
 ---
 
-## 3. Два способа сделать звук ветра
+## 3. Три способа сделать звук ветра
 
 | Подход | Ассет | Когда выбирать | Сложность |
 |---|---|---|---|
 | **1. Сэмпл + пресет (рекомендуется)** | `/WindField/MetaSounds/MS_WindBed_Sample` | Нужен живой тембр реальных записей (лес, песок, снег, город) и быстрый пресетный пайплайн под биомы | **Очень просто** (0 проводов) |
-| **2. Свой MetaSound с нуля** | Любой MetaSound + `Interfaces → Wind` + патч `MSP_WindGeometry` | Нужна нестандартная многослойная логика (например, 3 сэмпла по скорости: calm / mid / storm + перекрёстный фейд по `Wind.Intensity`) | **Средне** (1 нода патча заменяет ~130 нод физики) |
+| **2. Готовый процедурный ветер** | `/WindField/MetaSounds/MS_Amb_Wind` | Нужен бесконечный процедурный «чистый воздух» без памяти под WAV (внешние ручки: `Brightness_Hz`, `GustDepth`, `Whistle`, `EdgeLevel`, `FrontBoost`, `Gain_dB`) | **Просто** снаружи (сложно править внутри) |
+| **3. Свой MetaSound с нуля** | Любой MetaSound + `Interfaces → Wind` + патч `MSP_WindGeometry` | Нужна нестандартная многослойная логика (например, 3 сэмпла по скорости: calm / mid / storm + перекрёстный фейд по `Wind.Intensity`) | **Средне** (1 нода патча заменяет ~130 нод физики) |
 
 ---
 
@@ -88,10 +89,10 @@
 ### Уровень 0 — База (геометрия + фронты, 5 мин)
 1. Скопируйте папку `Plugins/WindField` (без `Binaries` и `Intermediate`) в ваш C++-проект UE 5.5 и соберите его.
 2. **Project Settings → Plugins → Wind Field**:
-   - `Profile Table` = ваш `DT_WindProfile`;
+   - `Profile Table` = ваш `DT_WindProfile` (шаблон: `Config/DT_WindProfile.csv` в папке плагина);
    - `Profile Row` = `Default`;
    - `Default Intensity` = `0.6`.
-3. Поставьте на уровень `AmbientSound` с пресетом `MS_WindBed_Sample` и добавьте компонент **`Wind Listener`**.
+3. Поставьте на уровень `AmbientSound` с `MS_Amb_Wind_Sample` (или `MS_Amb_Wind`) и добавьте компонент **`Wind Listener`**.
 
 ### Уровень 1 — Поющие предметы (10 мин)
 - Откройте **`Tools → Wind Reactor Setup`** → нажмите **Scan Current Scene** (или **Whole Project**) → выберите тонкие меши (провода, тросы, заборы, антенны, фонарные столбы, камыш) → задайте диаметр в мм, ось и (для тросов ЛЭП) собственную частоту `NaturalFrequency_Hz` → **Apply**.
@@ -181,10 +182,11 @@
 
 ### Вживую в PIE
 - **`WindQA`** (актор `Wind Field QA Controls`): `I` — панель, `G`/`F` — A/B геометрии и фронтов, `T` — порыв сейчас, `R`/`N` — повтор/новый seed, `P` — переключение профиля, `Z`/`X` — сила, `V` — лучи/кольцо рельефа/рамки окон/линия фронта, `K` — `stat WindField`, `1–9` — прыжки по тестовым точкам.
+- **`AudioMonitor`** (актор `Audio Debug Monitor`, клавиша `M`): живые графики всех `Wind.*`, выходов графа `Dbg_*`, синхронный график `Gust sync`, RMS/Peak и 24-полосный спектр L/R.
 - **Консоль (`~`):** `wind.Debug 1/2`, `wind.Profile <Row>`, `wind.Intensity <0..1>`, `wind.TriggerGust`, `wind.Bypass.Geometry 0/1`, `wind.Bypass.Fronts 0/1`, `wind.Rooms 0/1`, `wind.Terrain 0/1`, `wind.Probe.Bench 500`.
 
 ### Замеры громкости (BS.1770-4)
-Результаты замеров ветра на тестовых сценах автора - в [Acoustic-Harness.ru.md](Acoustic-Harness.ru.md).
+Результаты замеров на демо-картах (`/WindField/Demo/Maps`) - в [Acoustic-Harness.ru.md](Acoustic-Harness.ru.md).
 - **Целевые ориентиры фонового ветра:** спокойное поле **−34…−28 LUFS**, пик порыва `M_max ≤ −18 LUFS` (`Default`) / `≤ −13 LUFS` (`Storm`), True Peak **≤ −6 dBTP** (`Default`) / **≤ −3 dBTP** (`Storm`), **0 клипов**.
 
 ---

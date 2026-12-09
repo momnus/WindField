@@ -94,7 +94,7 @@ What the engine does with versions (UE 5.5):
   `Target interface 'Wind v1.1' was out-of-date but interface failed to be updated`, and stays on v1.0. It still
   plays.
 
-Sounds created with this release declare 1.1 from the start, so there is nothing to migrate.
+Every MetaSound shipped with this release already declares 1.1, so there is nothing to migrate.
 
 ### MetaSound patch `MSP_WindGeometry`
 
@@ -109,7 +109,7 @@ Sounds created with this release declare 1.1 from the start, so there is nothing
   `RoomHumSig` × `RoomHumGain` (Helmholtz `>= 30 Hz` bandpass hum).
 - The patch declares no interface, so it needs no migration and works in a host on 1.0 or 1.1. The three singing
   voices share a mono mixer normalized by `1 / max(1, EdgeAmount + Edge2Amount + Edge3Amount)` so three voices together
-  never exceed one at peak.
+  never exceed one at peak; `MS_Amb_Wind` wires the same room stage directly.
 
 ## How the numbers are made
 
@@ -143,7 +143,7 @@ Sounds created with this release declare 1.1 from the start, so there is nothing
   slits `<= 3°`) to measure width, vertical traces find height, and an inward edge trace finds wall thickness.
 - **Directional admission (`Wind.Opening`):** each opening is weighted toward where the wind comes from by the same
   `cos²` law as `UpwindOpen`, `w = lerp(DownwindOpeningShare, 1, cos²(angle))` (`DownwindOpeningShare = 0.2` for leeward
-  wake suction). In `MSP_WindGeometry`, `Wind.Opening` lifts body `Shelter` (`+0.55`) and `Tone` (`+0.45`)
+  wake suction). In `MS_Amb_Wind` / `MSP_WindGeometry`, `Wind.Opening` lifts body `Shelter` (`+0.55`) and `Tone` (`+0.45`)
   so a windward window sounds louder and brighter while a closed room stays quiet and dark; Simple mode scales opening
   strength from `WallShelter`.
 - **Slit whistles:** openings narrower than `SlitMaxWidth_m` (`0.10 m`) sing by Strouhal (`f = 0.2·U/w`) using slit width
@@ -298,7 +298,7 @@ The *Mode* switch at the top of a row:
 
 | Setting | Empty / default means |
 |---|---|
-| `ProfileTable` + `ProfileRow` | built-in defaults (`FWindProfileRow`) |
+| `ProfileTable` + `ProfileRow` | built-in defaults (`FWindProfileRow`). CSV template: `Config/DT_WindProfile.csv` in the plugin folder |
 | `FrontSound` + `FrontAttenuation` | no moving 3D layer. Use a mono MetaSound with the Wind interface and an attenuation with **Non-Spatialized Radius**, so the front never becomes a point flying through the head (shipped with the plugin: `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`) |
 | `ParameterCollection` | nothing is published for materials. The plugin ships `MPC_Wind` |
 | `NiagaraParameterCollection` | nothing is published for VFX. Needs Vector4 parameters `WindDirSpeed`, `WindFront`, `WindFrontShape`, `WindFrontLateral` and Scalar `WindGustEnvelope` |
@@ -366,7 +366,7 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
   room state (indoors/outdoors, `Opening`, volume, Helmholtz `f_H` buffeting/hum, per-opening direction/size/wall/slit),
   and the 3 singing voices (name, Hz, lock-in, strength).
 - **Wind Field QA Controls** (actor): `G` / `F` A/B, `T` gust, `R` replay seed, `N` next seed, `P` profile toggle,
-  `V` debug draw (including the terrain ring and room opening rectangles), `K` stat, `Z` / `X` intensity, `1`–`9` jump points (`Stops`, each with a hint), `I` hides the
+  `V` debug draw (including the terrain ring and room opening rectangles), `K` stat, `Z` / `X` intensity, `1`-`9` jump points (`Stops`, each with a hint), `I` hides the
   panel (shows envelope, active front width/offset, terrain relief, room/openings state and all 3 singing voices). Keys are properties.
 - **Automation tests** (`WindField.*`, 40 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
   EN 1991-1-4 length scale, σ from Iu, −5/3 von Kármán spectrum slope, front peak coincidence), gust determinism, gust statistics (Poisson intervals, yaw
@@ -393,7 +393,7 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
   parameter sets in total. Instanced reactors glow through custom data, written only when the value changes.
 - **Sounds:** one extra voice (the 3D layer) while a front is active. **Memory:** the registry.
 
-Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the author's test level: `0.015–0.024 ms` per probe, well under the `0.1 ms` budget).
+Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the demo map `L_WindField`: `0.015–0.024 ms` per probe, well under the `0.1 ms` budget).
 
 ## Plugin content
 
@@ -407,6 +407,27 @@ Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the
 | `/WindField/MetaSounds/MS_Amb_GustFront` | portable 3D mono gust front layer (`Wind.FrontStrength`) |
 | `/WindField/Audio/SW_WindBed_Example` | custom 16 s 48 kHz stereo seamless wind loop bundled with the plugin |
 | `/WindField/Audio/ATT_GustFront` | 3D gust front attenuation (`Non-Spatialized Radius 8→2 m`) |
+| `/WindField/MetaSounds/MS_Amb_Wind` | ready procedural wind bed (pink-noise body, 3-voice singing chorus, room resonance; knobs `Brightness_Hz`, `GustDepth`, `Whistle`, `EdgeLevel`, `FrontBoost`, `Gain_dB`). No Sound Class assigned: set your own |
+| `/WindField/MetaSounds/MS_Amb_Wind_Sample` | ready preset of `MS_WindBed_Sample` with the bundled loop. No Sound Class assigned: set your own |
+| `Audio Debug Monitor` (actor, C++) | live graphs of every `Wind.*` input and the graph's `Dbg_*` outputs, RMS/Peak, 24-band L/R spectrum, WAV capture of the bed (`M` toggles) |
+| `Config/DT_WindProfile.csv` | profile table template (10 rows: `Default`, `Calm`, `Coast`, `Desert`, `Forest`, `Town`, `City`, `Ridge`, `Storm`, `Capture`); import it as a Data Table of `WindProfileRow` |
+| `/WindField/Demo/` | 7 demo maps (`Maps/`), the meshes, materials, foliage loop and leaf VFX they use, and the showcase car (`WindShowcaseVehicle`, C++) |
+
+## Demo maps
+
+Open any map in `/WindField/Demo/Maps` and press Play. The maps set no GameMode of their own: in a project made from the Third Person template you walk with its character, in an empty project you fly the default camera. `WindFieldQAControls` (`I` panel, `1`-`9` jumps) and `Audio Debug Monitor` (`M`) are already placed.
+
+| Map | What it shows |
+|---|---|
+| `L_WindField` | main showcase: about 170 singing reactors, 7 zones, walkable 20 m rooftop |
+| `L_Wind_UrbanRooms` | plaza, 1 m fence vs 8 m wall, slatted fence, urban canyon with cables, 4 rooms (upwind, downwind, closed, 2.5 cm slit) |
+| `L_Wind_TerrainStorm` | windward slope, +20 m crest with power line, lee slope, −18 m hollow, `Storm` zone |
+| `L_Wind_ChaosStress` | 11 stress cases: pillar cluster, porous cage, doorway, sealed hallway, porch, overlapping zones, 160+ reactor canyon |
+| `L_Wind_Empty` | almost empty world without `WindDirectionalSource` / `WindGround`: baseline and void fallback |
+| `L_Wind_ComplexBuilding` | 4-storey building: multi-window hall, coupled rooms, closed glass, balcony, skylight, basement |
+| `L_Wind_GameplayShowcase` | gameplay cases: foliage with an audio driver, open vs closed window, weather blend, Venturi alley, car with windows and roof, Niagara leaves |
+
+The demo uses its own simple materials (`/WindField/Demo/Materials`), no Starter Content.
 
 ## What it does not do
 
@@ -452,5 +473,5 @@ All stages of `plans/wind-physics-2.md` (0, A, B, C, D, E) are implemented:
 5. ~~**Terrain**~~ — done: 1 Hz 8-point ring (`TerrainSampleRadius_m`, `TerrainSpeedUp`) around the listener for Jackson–Hunt crest speed-up (`0.5..1.8×`), hollow slowdown and smooth lee-slope shelter.
 6. ~~**Rooms and openings**~~ — done: windward-weighted `Wind.Opening`, 1 Hz bracket+bisect opening measurement, narrow-slit Strouhal whistles in the 3-voice chorus, and Helmholtz `Wind.RoomResonance` (`< 30 Hz` buffeting, `>= 30 Hz` resonant hum).
 7. ~~**v2.0 Product Readiness**~~ — done: Window Panning (`OpeningSide → Wind.Balance`), optional 3-voice stereo chorus pan (`Wind.EdgePan` / `Edge2Pan` / `Edge3Pan`), `GetSuggestedReverbSend()`, mix ducking stack (`PushWindDuck` / `PopWindDuck` / `GetMixAttenuation`), gameplay delegates (`OnShelterStateChanged`, `OnGustHitListener`), `ListenerExposure` in `WindFrontLateral.W` (`MPC_Wind` + Niagara), underwater silencing (`APhysicsVolume::bWaterVolume`), slow-mo wall-clock smoothers, 2 overlapping fronts (`Fronts[2]`), `#if !UE_BUILD_SHIPPING` guards + Win64 Shipping build verified, color-coded `AWindZone` with `BaseYaw_deg` arrow, and one-click **Tools → Wind Field → Setup Wind in Current Level**.
-8. ~~**v2.1 Complex Interiors & Spatial**~~ — done: 5-ray upward sky cone (`SkyConeAngle_deg = 25°`), 1-bounce coupled rooms (`SecondaryOpeningScale = 0.35`), closed-glass `AcousticTransmission` in `UWindObstacleUserData`, `+25°` high-window / clerestory probe, `bSubterranean` detection, stereo 3-voice chorus (`EdgeSigL` / `EdgeSigR`) in `MSP_WindGeometry` & `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation`, and longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20×`).
+8. ~~**v2.1 Complex Interiors & Spatial**~~ — done: 5-ray upward sky cone (`SkyConeAngle_deg = 25°`), 1-bounce coupled rooms (`SecondaryOpeningScale = 0.35`), closed-glass `AcousticTransmission` in `UWindObstacleUserData`, `+25°` high-window / clerestory probe, `bSubterranean` detection, stereo 3-voice chorus (`EdgeSigL` / `EdgeSigR`) in `MSP_WindGeometry`, `MS_Amb_Wind` & `MS_WindBed_Sample`, TPS `EWindProbeOrigin::CharacterPositionCameraRotation`, and longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20×`).
 9. ~~**v2.2 Standalone & World Integration**~~ — done: smooth `SetProfileRow(Row, BlendTime_s)` weather blending, `SampleWindWithShelter(Location)` for sheltered gameplay/VFX emitters, `UWindAudioDriverComponent` for secondary world audio (foliage, flags, debris), `OnActorSpawned` World Partition / PCG auto-registration, enclosed-vehicle `MovementAirflowScale`, auto-filled portable plugin defaults (`MS_Amb_GustFront`, `ATT_GustFront`, `MPC_Wind`) in `SetupWindInCurrentLevel`, strict `ShadowVariableWarningLevel = Error`, **40/40** automation tests PASS, and standalone `RunUAT BuildPlugin` verified.

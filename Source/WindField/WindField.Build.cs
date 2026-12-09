@@ -15,6 +15,7 @@ public class WindField : ModuleRules
 			"DeveloperSettings",
 			"AudioExtensions",
 			"InputCore",
+			"SignalProcessing",
 			"Niagara"
 		});
 
@@ -26,6 +27,14 @@ public class WindField : ModuleRules
 		{
 			"Landscape",
 			"RHI"
+		});
+
+		// Audio Debug Monitor: engine FFT and MetaSound Watch outputs (graph values and output buffers).
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"MetasoundEngine",
+			"MetasoundFrontend",
+			"MetasoundGraphCore"
 		});
 
 		// Gameplay Debugger category (non-shipping builds); defines WITH_GAMEPLAY_DEBUGGER.

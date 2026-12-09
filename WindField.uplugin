@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 4,
-	"VersionName": "2.2.0",
+	"Version": 5,
+	"VersionName": "2.3.0",
 	"EngineVersion": "5.5.0",
 	"FriendlyName": "Wind Field",
 	"Description": "Shared wind service for audio, visuals and gameplay: geometry-aware listener probe, 5-ray sky cone, coupled rooms, glass transmission, Strouhal 3-voice stereo chorus, travelling gust fronts, terrain relief and a MetaSound parameter interface (Wind.*).",
