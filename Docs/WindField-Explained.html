@@ -1,0 +1,1595 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WindField изнутри</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Rubik:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with wide "lab" panels for the interactive demos and charts. */
+:root {
+  --bg: #f2f6f7;
+  --surface: #ffffff;
+  --fg: #10222a;
+  --muted: #56676f;
+  --line: #d6e1e5;
+  --accent: #0c7489;
+  --accent-soft: #dcf0f4;
+  --warm: #d95f22;
+  --warm-soft: #fbe6da;
+  --wall: #3b4a52;
+  --ray-open: #1f9d55;
+  --ray-closed: #d64545;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+  --font-display: "Unbounded", "Rubik", system-ui, sans-serif;
+  --font-body: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1519; --surface: #132127; --fg: #e4eef1; --muted: #93a7af; --line: #26383f;
+    --accent: #4fc1d6; --accent-soft: #12323a; --warm: #f08a52; --warm-soft: #3a2419; --wall: #8fa3ab;
+    --ray-open: #3ccf7a; --ray-closed: #f06a6a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1519; --surface: #132127; --fg: #e4eef1; --muted: #93a7af; --line: #26383f;
+  --accent: #4fc1d6; --accent-soft: #12323a; --warm: #f08a52; --warm-soft: #3a2419; --wall: #8fa3ab;
+  --ray-open: #3ccf7a; --ray-closed: #f06a6a;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 17px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 56px; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(30px, 5.5vw, 54px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(22px, 3.4vw, 30px); font-weight: 700; }
+h3 { font-size: 17px; font-weight: 500; }
+p { margin: 0; }
+.stack { display: grid; gap: 14px; }
+.chapter { display: grid; gap: 20px; }
+.chapter-no { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 20px; color: var(--muted); max-width: 60ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.hero { padding-top: 48px; display: grid; gap: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 16px; min-width: 0; }
+.panel h3 { color: var(--fg); }
+.caption { font-size: 14px; color: var(--muted); }
+.formula { font-family: var(--font-mono); font-size: 15px; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+.kid { border-left: 3px solid var(--warm); padding: 4px 0 4px 14px; }
+.kid strong { color: var(--warm); font-weight: 600; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: start; }
+.two > * { min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.controls label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+input[type="range"] { width: 200px; max-width: 100%; accent-color: var(--accent); }
+select, button { font: inherit; font-size: 15px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 6px 10px; }
+button { background: var(--accent); color: var(--surface); border-color: var(--accent); cursor: pointer; font-weight: 500; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.readout div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.readout b { display: block; font-family: var(--font-mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+.readout span { font-size: 13px; color: var(--muted); }
+svg { display: block; max-width: 100%; height: auto; }
+svg text { font-family: var(--font-body); }
+.chart { position: relative; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 13px; padding: 6px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -110%); font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+.table-wrap { overflow-x: auto; }
+details summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stats div { border-top: 2px solid var(--accent); padding-top: 8px; }
+.stats b { font-family: var(--font-display); font-size: 26px; display: block; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 14px; color: var(--muted); }
+dl.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
+dl.glossary dt { font-weight: 600; }
+dl.glossary dd { margin: 0; color: var(--muted); }
+@media (max-width: 560px) { dl.glossary { grid-template-columns: 1fr; } dl.glossary dd { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <div class="chapter-no">Плагин WindField · Unreal Engine 5.5</div>
+  <h1>Как ветер в игре слышит мир</h1>
+  <p class="lede">В обычной игре ветер — это просто запись шума, которая играет одинаково везде. WindField делает по-другому: он смотрит, где ты стоишь, что вокруг, откуда дует, и подстраивает звук. Здесь всё это разобрано по шагам, с настоящими формулами и цифрами, которые мы намерили в игре. А в конце — как всё это крутить простыми ручками, не зная физики.</p>
+  <p class="caption">Обновлено 7 декабря (v2.2): интерфейс Wind 1.1, 5-лучевой конус неба, связанные комнаты (1-Bounce), закрытые стёкла, подземелья, стерео-хор (Equal Power), 2 перекрывающихся 3D-фронта, плавные погодные переходы, SampleWindWithShelter, UWindAudioDriverComponent, 40/40 тестов, 9-прогонный BS.1770-4 харнес (родной + кастом MS_Amb_Wind_Sample) и автономная упаковка RunUAT BuildPlugin.</p>
+</header>
+
+<!-- 1 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 1</div>
+  <h2>Один ветер на весь мир</h2>
+  <div class="prose stack">
+    <p>Представь, что у мира есть один «пульт ветра». Звук, деревья, флаги, пыль и даже игровые предметы спрашивают у этого пульта одно и то же: куда сейчас дует, как сильно и не идёт ли порыв. Поэтому порыв никогда не пойдёт поперёк деревьев: все смотрят в одну точку.</p>
+    <p>В Unreal этот пульт называется <code>WindFieldSubsystem</code>. Его не надо ставить в уровень, он появляется сам в каждом игровом мире.</p>
+  </div>
+  <div class="panel">
+    <h3>Откуда ветер берётся и кому он нужен</h3>
+    <div class="table-wrap">
+    <svg viewBox="0 0 900 300" role="img" aria-label="Схема: источники ветра слева, WindField в центре, потребители справа">
+      <g font-size="15" fill="var(--fg)">
+        <g>
+          <rect x="10" y="30" width="230" height="52" rx="10" fill="var(--accent-soft)"/>
+          <text x="125" y="61" text-anchor="middle">Стрелка ветра в уровне</text>
+          <rect x="10" y="98" width="230" height="52" rx="10" fill="var(--accent-soft)"/>
+          <text x="125" y="129" text-anchor="middle">Погода игры</text>
+          <rect x="10" y="166" width="230" height="52" rx="10" fill="var(--accent-soft)"/>
+          <text x="125" y="197" text-anchor="middle">Зоны: долина, хребет</text>
+          <rect x="10" y="234" width="230" height="52" rx="10" fill="var(--accent-soft)"/>
+          <text x="125" y="265" text-anchor="middle">Таблица профиля (числа)</text>
+        </g>
+        <g stroke="var(--muted)" stroke-width="2" fill="none">
+          <path d="M240 56 C 300 56, 300 150, 345 150"/>
+          <path d="M240 124 C 300 124, 300 150, 345 150"/>
+          <path d="M240 192 C 300 192, 300 150, 345 150"/>
+          <path d="M240 260 C 300 260, 300 150, 345 150"/>
+        </g>
+        <rect x="345" y="95" width="210" height="110" rx="14" fill="var(--accent)"/>
+        <text x="450" y="140" text-anchor="middle" fill="var(--surface)" font-family="Unbounded, Rubik, sans-serif" font-weight="700" font-size="18">WindField</text>
+        <text x="450" y="166" text-anchor="middle" fill="var(--surface)" font-size="14">направление · скорость</text>
+        <text x="450" y="186" text-anchor="middle" fill="var(--surface)" font-size="14">сила · порывы</text>
+        <g stroke="var(--muted)" stroke-width="2" fill="none">
+          <path d="M555 150 C 600 150, 600 56, 660 56"/>
+          <path d="M555 150 C 600 150, 600 124, 660 124"/>
+          <path d="M555 150 C 600 150, 600 192, 660 192"/>
+          <path d="M555 150 C 600 150, 600 260, 660 260"/>
+        </g>
+        <g>
+          <rect x="660" y="30" width="230" height="52" rx="10" fill="var(--warm-soft)"/>
+          <text x="775" y="61" text-anchor="middle">Звук (MetaSound)</text>
+          <rect x="660" y="98" width="230" height="52" rx="10" fill="var(--warm-soft)"/>
+          <text x="775" y="129" text-anchor="middle">Поющие провода</text>
+          <rect x="660" y="166" width="230" height="52" rx="10" fill="var(--warm-soft)"/>
+          <text x="775" y="197" text-anchor="middle">Материалы травы и листвы</text>
+          <rect x="660" y="234" width="230" height="52" rx="10" fill="var(--warm-soft)"/>
+          <text x="775" y="265" text-anchor="middle">Эффекты (Niagara)</text>
+        </g>
+      </g>
+    </svg>
+    </div>
+    <p class="caption">Слева — откуда берётся ветер, справа — кто его использует. Посередине один общий сервис.</p>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 2</div>
+  <h2>Восемь лучей: как ветер «видит» стены</h2>
+  <div class="prose stack">
+    <p>Ветер не видит, но мы можем его научить. Пять раз в секунду от твоих ушей (точнее, от слушателя звука) во все стороны летят 8 невидимых лучей, по кругу через каждые 45°. Каждый луч проверяет: есть ли стена ближе 15 метров?</p>
+    <p class="kid"><strong>Как летучая мышь.</strong> Она кричит и слушает эхо, чтобы понять, где стены. Наши лучи делают то же самое, только мгновенно и без звука.</p>
+    <p>Каждый луч получает число «открытости» от 0 до 1. Стена ближе 2 м — луч закрыт (0). Стены нет или она дальше 15 м — открыт (1). Между ними — плавно.</p>
+  </div>
+  <div class="formula">открытость луча = (расстояние до стены − 2 м) ÷ 13 м, но не меньше 0 и не больше 1</div>
+
+  <div class="panel" id="rays-panel">
+    <h3>Попробуй сам: стена справа</h3>
+    <div class="controls">
+      <label for="wall-dist">Расстояние до стены: <span id="wall-dist-out" class="mono">4 м</span>
+        <input type="range" id="wall-dist" min="1" max="16" step="0.5" value="4"></label>
+      <label for="wind-from">Ветер дует
+        <select id="wind-from">
+          <option value="180">сзади</option>
+          <option value="90">справа, из-за стены</option>
+          <option value="0">спереди</option>
+          <option value="270">слева, на стену</option>
+        </select></label>
+      <label for="roof"><span>Крыша над головой</span>
+        <select id="roof"><option value="0">нет</option><option value="1">есть, 2.5 м</option></select></label>
+    </div>
+    <div class="two">
+      <svg id="rays-svg" viewBox="0 0 360 360" role="img" aria-label="Вид сверху: слушатель, 8 лучей и стена справа"></svg>
+      <div class="stack">
+        <div class="readout">
+          <div><b id="r-exp">—</b><span>Укрытие (Exposure): 1 = открыто, 0 = закрыто</span></div>
+          <div><b id="r-up">—</b><span>Открыто в сторону, откуда дует</span></div>
+          <div><b id="r-bal">—</b><span>Баланс: −1 открыто слева, +1 справа</span></div>
+          <div><b id="r-u">—</b><span>Местная скорость ветра (от средней)</span></div>
+          <div><b id="r-body">—</b><span>Громкость шума ветра от укрытия</span></div>
+          <div><b id="r-ild">—</b><span>Левое ухо громче правого на</span></div>
+        </div>
+        <p class="caption">Зелёные лучи открыты, красные упёрлись в стену. Голубые стрелки — ветер. Числа считаются по тем же формулам, что в плагине.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 3</div>
+  <h2>С какой стороны дует — тоже важно</h2>
+  <div class="prose stack">
+    <p>Встань за большим камнем так, чтобы ветер дул в камень с другой стороны. Станет тихо: камень закрывает тебя, ты в <b>ветровой тени</b>. А если встать перед камнем, лицом к ветру, ветер бьёт прямо в тебя, и камень почти не помогает.</p>
+    <p>Поэтому лучи, которые смотрят туда, <b>откуда дует</b>, весят больше. Вес луча — квадрат косинуса угла к ветру: луч прямо против ветра весит 1, под углом 45° — 0.5, боком — 0.</p>
+    <p>Ещё есть один луч <b>вверх</b>. Если над головой потолок ниже 3 м, значит, ты в комнате: ветра почти нет, и он слышен как гул за стенами.</p>
+  </div>
+  <div class="formula">земля = 0.4 × открытость вокруг + 0.6 × открытость против ветра<br>укрытие = земля × (под крышей: 0.35…1 от «земли», на улице: 1)<br>местная скорость = средняя × (0.35…1 по открытости против ветра) × (0.35…1 под крышей) × высота (глава 8)</div>
+  <p class="caption">0.35 — это скорость в тени у пресета Default. Ручка «Укрытие стен» (глава 10) двигает её от 0.8 (стены почти не мешают) до 0.15 (за стеной почти тихо).</p>
+
+  <div class="panel">
+    <h3>Что мы намерили в игре (1 декабря, сцена L_WindField)</h3>
+    <div class="legend"><span><i style="background:var(--s1)"></i>левый канал</span><span><i style="background:var(--s2)"></i>правый канал</span></div>
+    <div class="chart" id="chart-places"></div>
+    <p class="caption">Громкость звука ветра на выходе, в dBFS: чем выше столбик, тем громче. Ветер ровный, порывы-фронты выключены, чтобы сравнивать только места.</p>
+    <details><summary>Таблица с числами</summary>
+      <div class="table-wrap"><table id="table-places"></table></div>
+    </details>
+  </div>
+  <div class="stats">
+    <div><b>−5.9 дБ</b><span>за бункером (в тени) тише, чем перед ним</span></div>
+    <div><b>−11.6 дБ</b><span>внутри бункера тише, чем в поле</span></div>
+    <div><b>5.3 дБ</b><span>разница ушей у стены справа: левое громче</span></div>
+    <div><b>140 и 197 Гц</b><span>тон провода за бункером и перед ним: в тени поток медленнее</span></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 4</div>
+  <h2>Почему провода поют</h2>
+  <div class="two">
+    <div class="prose stack">
+      <p>Когда ветер обтекает тонкую палку или провод, за ней по очереди отрываются маленькие вихри: то сверху, то снизу. Каждый вихрь чуть дёргает провод, и он начинает звучать, как струна. Учёные называют это <b>вихревой дорожкой Кармана</b>, а звук — <b>эоловым тоном</b>.</p>
+      <p>Частоту этого тона считают по простой формуле Струхаля. Чем быстрее ветер — тем выше нота. Чем толще провод — тем ниже.</p>
+      <p class="kid"><strong>Проверь дома.</strong> Помаши тонкой палочкой быстро — она свистит высоко. Толстой палкой — гудит низко.</p>
+    </div>
+    <svg viewBox="0 0 420 200" role="img" aria-label="Вихри срываются за проводом по очереди сверху и снизу">
+      <g stroke="var(--accent)" stroke-width="2" fill="none" opacity="0.7">
+        <path d="M10 60 H 90"/><path d="M10 100 H 80"/><path d="M10 140 H 90"/>
+      </g>
+      <text x="14" y="40" font-size="14" fill="var(--muted)">ветер</text>
+      <circle cx="110" cy="100" r="16" fill="var(--wall)"/>
+      <text x="110" y="140" font-size="13" fill="var(--muted)" text-anchor="middle">провод</text>
+      <g fill="none" stroke-width="3">
+        <circle cx="170" cy="82" r="14" stroke="var(--s1)"/>
+        <circle cx="230" cy="118" r="17" stroke="var(--s2)"/>
+        <circle cx="295" cy="82" r="20" stroke="var(--s1)"/>
+        <circle cx="365" cy="118" r="23" stroke="var(--s2)"/>
+      </g>
+      <text x="230" y="182" font-size="13" fill="var(--muted)" text-anchor="middle">вихри по очереди: сверху, снизу, сверху…</text>
+    </svg>
+  </div>
+  <div class="formula">частота (Гц) = 0.2 × скорость ветра (м/с) ÷ толщина (м)</div>
+
+  <div class="panel">
+    <h3>Калькулятор поющего провода</h3>
+    <div class="controls">
+      <label for="st-u">Скорость ветра: <span id="st-u-out" class="mono">11 м/с</span>
+        <input type="range" id="st-u" min="1" max="25" step="0.5" value="11"></label>
+      <label for="st-d">Что поёт
+        <select id="st-d">
+          <option value="2">штырь тростника, 2 мм</option>
+          <option value="3" selected>растяжка мачты, 3 мм</option>
+          <option value="5">провод над каньоном, 5 мм</option>
+          <option value="8">антенна, 8 мм</option>
+          <option value="12">прут ограды, 12 мм</option>
+          <option value="14">провод ЛЭП, 14 мм</option>
+          <option value="25">труба эстакады, 25 мм</option>
+        </select></label>
+      <button type="button" id="st-play">Послушать тон</button>
+    </div>
+    <div class="readout">
+      <div><b id="st-f">—</b><span>частота тона</span></div>
+      <div><b id="st-note">—</b><span>ближайшая нота</span></div>
+    </div>
+    <p class="caption">Кнопка играет чистый тон этой частоты 1.5 секунды. В игре он шумный и тише, потому что поёт сквозь ветер. Выше 4000 Гц и ниже 60 Гц плагин тон обрезает.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Как нота зависит от скорости ветра</h3>
+    <div class="legend" id="legend-strouhal"></div>
+    <div class="chart" id="chart-strouhal"></div>
+    <p class="caption">Каждая линия — один предмет из сцены. Наведи на график, чтобы увидеть частоты при этой скорости.</p>
+    <details><summary>Таблица с числами</summary><div class="table-wrap"><table id="table-strouhal"></table></div></details>
+  </div>
+
+  <div class="prose stack">
+    <p><b>Поёт, только если ветер дует поперёк.</b> Вихри срываются, когда воздух обтекает провод сбоку. Если ветер дует вдоль провода, обтекать нечего: воздух просто скользит по нему, и провод молчит. Поэтому плагин знает, как лежит каждый поющий предмет, и умножает его силу на долю ветра поперёк.</p>
+    <p class="kid"><strong>Как с флейтой.</strong> Дуй поперёк отверстия — звучит. Дуй прямо в трубку вдоль — тишина.</p>
+  </div>
+  <div class="formula">поперечная доля = √(1 − (ось предмета · направление ветра)²) = sin(угол между проводом и ветром)</div>
+  <div class="panel">
+    <h3>Поверни провод относительно ветра</h3>
+    <div class="controls">
+      <label for="ax-a">Угол между проводом и ветром: <span id="ax-a-out" class="mono">90°</span>
+        <input type="range" id="ax-a" min="0" max="90" step="1" value="90"></label>
+    </div>
+    <div class="two">
+      <svg id="ax-svg" viewBox="0 0 360 220" role="img" aria-label="Вид сверху: провод и ветер под выбранным углом"></svg>
+      <div class="stack">
+        <div class="readout">
+          <div><b id="ax-k">—</b><span>доля ветра поперёк провода</span></div>
+          <div><b id="ax-db">—</b><span>громкость пения от этого</span></div>
+        </div>
+        <p class="caption">Вертикальные штыри тростника и прутья ограды поют от любого ветра: ветер у земли дует горизонтально, значит, всегда поперёк них. Ось предмету ставят при разметке меша: Auto, X, Y, Z или «во все стороны» (мачта с растяжками).</p>
+      </div>
+    </div>
+  </div>
+  <div class="stats">
+    <div><b>тишина</b><span>провод ЛЭП, когда ветер дует вдоль линии: проверено в игре</span></div>
+    <div><b>−3 дБ</b><span>при угле 45°: поперёк дует 71 % ветра</span></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 5</div>
+  <h2>Порыв — это волна, которая идёт по миру</h2>
+  <div class="prose stack">
+    <p>Сильный порыв не появляется везде сразу. Он приходит с той стороны, откуда дует, и катится по земле со скоростью ветра. Сначала его слышно вдали, потом он проходит через тебя, потом уходит дальше. Предметы на его пути вспыхивают и поют по очереди.</p>
+    <p>У порыва крутой передний край (налетает быстро) и длинный хвост (стихает медленно). Длина порыва — это <b>скорость ветра × длительность порыва</b>. Метеорологи меряют порыв как самый сильный ветер за 3 секунды. В плагине длительность задаёт ручка «Порывистость»: над морем порыв длинный и мягкий (4.5 с), в поле около 3 с (у Default 3.25 с), в городе короткий и резкий (2 с).</p>
+  </div>
+  <div class="formula">сила порыва в точке = A × e<sup>−(расстояние до фронта ÷ ширина)²</sup><br>ширина впереди = 25 % длины, ширина сзади = 75 % длины, длина = скорость × длительность (3.25 с у Default)</div>
+  <div class="panel">
+    <h3>Профиль порыва при ветре 11.2 м/с (Default): длина 36.4 м</h3>
+    <div class="chart" id="chart-profile"></div>
+    <p class="caption">По горизонтали — расстояние от фронта: справа то, что впереди (порыв туда ещё не дошёл), слева то, что он уже прошёл. Передний край 9.1 м, хвост 27.3 м.</p>
+  </div>
+  <div class="panel">
+    <h3>Пусти порыв через тростник</h3>
+    <div class="controls">
+      <label for="front-t">Время: <span id="front-t-out" class="mono">0.0 с</span>
+        <input type="range" id="front-t" min="0" max="16" step="0.1" value="3"></label>
+      <button type="button" id="front-play">Запустить</button>
+    </div>
+    <svg id="front-svg" viewBox="0 0 900 200" role="img" aria-label="Ряд штырей тростника, через который проходит порыв"></svg>
+    <p class="caption">Порыв стартует за 30 м до первого штыря и бежит со скоростью 11.2 м/с. Штыри светятся сильнее, когда через них проходит фронт; так работает материал <code>M_WindReactor</code> в игре. Отметка «ты» показывает силу порыва у слушателя.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 6</div>
+  <h2>Когда придёт следующий порыв</h2>
+  <div class="prose stack">
+    <p>Порывы случайные, но у случайности бывают правила. Мы взяли те, которыми пользуются метеорологи.</p>
+    <p><b>Когда.</b> Порывы приходят как капли дождя на окно: в пресете Default пауза в среднем около 14 секунд, но иногда два подряд, а иногда долгое затишье. Вместе с тем временем, пока сам порыв проходит уровень, получается 2.4 порыва в минуту — ровно то, что стоит на ручке «Порывов в минуту». Математики называют это <b>пуассоновским потоком</b>. Раньше было проще и скучнее: пауза всегда от 8 до 20 секунд, никогда не подряд и никогда долго.</p>
+    <p><b>Насколько сильный.</b> Это зависит от местности. Над морем ветер ровный, над городом он «рваный» из-за домов. Эту рваность называют <b>турбулентностью</b> (Iu): 0.1 — море, 0.2 — поле, 0.3 — город. Сила порыва = пик-фактор × турбулентность, а пик-фактор в среднем 3. Турбулентность ставит ручка «Порывистость»: 0 → 0.06 (море), 0.5 → 0.2 (поле), 1 → 0.35 (город).</p>
+    <p><b>Откуда.</b> Порыв чуть отклоняется от общего направления ветра, обычно на несколько градусов, редко сильнее. В поле разброс около 8.5°.</p>
+  </div>
+  <div class="formula">пауза: экспоненциальная, в среднем (8 + 20) ÷ 2 = 14 с, не меньше 2.4 с и не больше 50 с<br>сила = пик-фактор × Iu ÷ 0.6, пик-фактор ≈ 3 ± 0.6<br>отклонение: нормальное, разброс = arctg(0.75 × Iu) = 8.5° при Iu 0.2</div>
+
+  <div class="panel">
+    <h3>Пауза между порывами: было и стало</h3>
+    <div class="legend"><span><i style="background:var(--s1)"></i>стало: пуассоновский поток</span><span><i style="background:var(--s2)"></i>было: ровно 8–20 с</span></div>
+    <div class="chart" id="chart-pause"></div>
+    <p class="caption">4000 порывов по тем же формулам. Высота столбика — сколько пауз попало в этот интервал. Новые паузы бывают и короткими, и длинными, как в жизни.</p>
+  </div>
+  <div class="two">
+    <div class="panel">
+      <h3>Сила порыва: поле и город</h3>
+      <div class="legend"><span><i style="background:var(--s1)"></i>поле, Iu 0.2</span><span><i style="background:var(--s2)"></i>город, Iu 0.3</span></div>
+      <div class="chart" id="chart-strength"></div>
+      <p class="caption">В городе порывы сильнее в среднем в полтора раза.</p>
+    </div>
+    <div class="panel">
+      <h3>Отклонение направления</h3>
+      <div class="legend"><span><i style="background:var(--s1)"></i>стало: нормальное, σ 8.5°</span><span><i style="background:var(--s2)"></i>было: ровно ±35°</span></div>
+      <div class="chart" id="chart-yaw"></div>
+      <p class="caption">Теперь большинство порывов идёт почти по ветру, а не куда попало.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Автотест плагина на 4000 порывах</h3>
+    <div class="stats">
+      <div><b>13.49 с</b><span>средняя пауза (ждали около 14)</span></div>
+      <div><b>0.89</b><span>разброс пауз относительно среднего: у пуассоновского потока около 1, у старых пауз было 0.25</span></div>
+      <div><b>8.5°</b><span>разброс направления, ровно по формуле</span></div>
+      <div><b>1.00</b><span>средняя сила порыва в поле</span></div>
+    </div>
+    <p class="caption">Тест <code>WindField.Gusts.Statistics</code> запускается в Unreal и падает, если хоть одно число уйдёт от правила. Порыв зависит только от номера и seed: одинаковый seed даёт те же самые порывы, поэтому удачный дубль можно повторить.</p>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 7</div>
+  <h2>Сила ветра, скорость и зоны</h2>
+  <div class="prose stack">
+    <p>Игра говорит плагину, насколько сильный сейчас ветер: число от 0 (штиль) до 1 (буря). Это <b>Intensity</b>. Из него получается скорость в метрах в секунду: 4 м/с в штиль и 16 м/с в бурю.</p>
+    <p>А <b>зона ветра</b> — это невидимая коробка на уровне. Зашёл в неё — ветер меняется: в долине тише, на хребте штормит. В нашей сцене над тростником тихая зона (0.35), над трубами штормовая (0.95).</p>
+  </div>
+  <div class="formula">скорость (м/с) = 4 + 12 × Intensity</div>
+  <div class="panel">
+    <h3>Скорость ветра от силы</h3>
+    <div class="chart" id="chart-speed"></div>
+    <p class="caption">Точки — три состояния из сцены. В шторме тот же звук на выходе громче тихой зоны на 12 дБ: замер 1 декабря, −37.8 против −25.4 dBFS.</p>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 8</div>
+  <h2>Ветер у головы: бег, высота и ухо</h2>
+  <div class="prose stack">
+    <p>Ветер мы слышим потому, что воздух обтекает уши. Значит, важна не скорость ветра «в мире», а скорость <b>воздуха у головы</b>. Бежишь навстречу ветру — воздух у головы быстрее: ветер плюс твой бег. Бежишь по ветру — медленнее. Бежишь так же быстро, как ветер, — почти тихо. Падаешь — воздух бьёт снизу, и это тоже свой ветер.</p>
+    <p class="kid"><strong>Высунь руку из окна машины.</strong> Ветра на улице нет, а рука его чувствует: дует твоя собственная скорость.</p>
+    <p><b>Насколько громче.</b> Шум обтекания растёт как квадрат скорости воздуха: это давление, которое воздух создаёт на ухе. Вдвое быстрее воздух — примерно на 12 дБ громче. Это закон <i>Natural</i>. <i>Gentle</i> вдвое положе (+6 дБ), <i>Fixed</i> выключает всё это: громкость задаёт только игра.</p>
+    <p><b>Высота.</b> У земли ветер тормозит о траву, деревья и дома, а наверху ему ничего не мешает. Поэтому на вышке дует сильнее, а лёжа в траве — слабее. Насколько сильнее, зависит от <b>шероховатости</b> местности (z0): над морем вода гладкая, и ветер почти одинаков на любой высоте; над городом дома сильно тормозят ветер внизу, и на крыше он в разы сильнее. Плагин меряет высоту лучом вниз и считает её от уровня ушей, 1.7 м.</p>
+    <p><b>Ухо к ветру.</b> Ухо, повёрнутое к ветру, слышит его громче: на него воздух налетает, а второе ухо в тени головы. Плагин сдвигает баланс к этому уху, тем сильнее, чем сильнее поток.</p>
+  </div>
+  <div class="formula">воздух у головы = ветер на этой высоте − твоя скорость<br>громкость (Intensity) = 0.6 × (воздух у головы ÷ обычный ветер)<sup>2</sup>, от 0 до 2<br>ветер на высоте h = ветер у ушей × ln(h ÷ z0) ÷ ln(1.7 м ÷ z0), не больше ×3<br>сдвиг к уху = 0.5 × (воздух ÷ обычный ветер, до 1.5) × с какой стороны дует</div>
+
+  <div class="panel">
+    <h3>Попробуй сам: бег, высота, местность</h3>
+    <div class="controls">
+      <label for="hd-run">Бег вперёд: <span id="hd-run-out" class="mono">5 м/с</span>
+        <input type="range" id="hd-run" min="-10" max="10" step="0.5" value="5"></label>
+      <label for="hd-from">Ветер дует
+        <select id="hd-from">
+          <option value="0">в лицо</option>
+          <option value="90">справа</option>
+          <option value="180">в спину</option>
+          <option value="270">слева</option>
+        </select></label>
+      <label for="hd-h">Высота ушей над землёй: <span id="hd-h-out" class="mono">1.7 м</span>
+        <input type="range" id="hd-h" min="0.5" max="40" step="0.1" value="1.7"></label>
+      <label for="hd-ter">Местность
+        <select id="hd-ter">
+          <option value="Sea">море</option>
+          <option value="Sand">песок, снег</option>
+          <option value="OpenField" selected>поле, трава</option>
+          <option value="Farmland">поля с изгородями</option>
+          <option value="Town">посёлок</option>
+          <option value="Forest">лес</option>
+          <option value="City">город</option>
+        </select></label>
+      <label for="hd-law">Громкость следует за ветром
+        <select id="hd-law">
+          <option value="Natural">Natural, как ухо</option>
+          <option value="Gentle">Gentle, вдвое мягче</option>
+          <option value="Fixed">Fixed, только игра</option>
+        </select></label>
+    </div>
+    <div class="two">
+      <svg id="hd-svg" viewBox="0 0 360 300" role="img" aria-label="Вид сверху: голова, ветер, бег и воздух у головы"></svg>
+      <div class="stack">
+        <div class="readout">
+          <div><b id="hd-u">—</b><span>ветер на этой высоте</span></div>
+          <div><b id="hd-air">—</b><span>воздух у головы</span></div>
+          <div><b id="hd-i">—</b><span>Intensity в MetaSound (стоя у земли: 0.60)</span></div>
+          <div><b id="hd-db">—</b><span>громкость против «стоишь на месте»</span></div>
+          <div><b id="hd-ear">—</b><span>какое ухо громче</span></div>
+        </div>
+        <p class="caption">Обычный ветер — 11.2 м/с, как у пресета Default при силе 0.6. Голубая стрелка — ветер, оранжевая — твой бег, толстая — воздух, который реально бьёт в голову. Отрицательный бег — пятишься назад.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Громкость от бега навстречу ветру</h3>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Natural</span><span><i style="background:var(--s2)"></i>Gentle</span><span><i style="background:var(--s3)"></i>Fixed</span></div>
+    <div class="chart" id="chart-run"></div>
+    <p class="caption">Ветер 11.2 м/с дует в лицо. Справа — бежишь навстречу, слева — по ветру. При беге по ветру со скоростью около 11 м/с воздух у головы почти стоит, и звук проваливается вниз (график обрезан на −30 дБ). Наверху громкость упирается в потолок: Intensity не больше 2.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Как ветер растёт с высотой</h3>
+    <div class="legend"><span><i style="background:var(--s1)"></i>море</span><span><i style="background:var(--s2)"></i>поле</span><span><i style="background:var(--s3)"></i>посёлок</span><span><i style="background:var(--s4)"></i>город</span></div>
+    <div class="chart" id="chart-height"></div>
+    <p class="caption">По горизонтали — во сколько раз ветер сильнее, чем у ушей стоящего человека. По вертикали — высота. Над морем линия почти прямая: ветер везде одинаков. Над городом у земли ветер слабый, а выше быстро растёт и упирается в предел ×3, который поставлен в плагине, чтобы крыши не ревели бесконечно. Ниже высоты двух «шероховатостей» (в городе это 4 м) логарифм теряет смысл, поэтому там плагин держит ветер постоянным — отсюда ступенька у города.</p>
+    <details><summary>Таблица с числами</summary><div class="table-wrap"><table id="table-height"></table></div></details>
+  </div>
+
+  <div class="stats">
+    <div><b>+5.6 дБ</b><span>бег навстречу ветру, замер в игре</span></div>
+    <div><b>−7.8 дБ</b><span>бег по ветру, замер в игре</span></div>
+    <div><b>×1.6</b><span>ветер на 20-метровой вышке в поле</span></div>
+    <div><b>×0.7</b><span>ветер лёжа в траве (0.5 м)</span></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 9</div>
+  <h2>Как числа становятся звуком</h2>
+  <div class="prose stack">
+    <p>Плагин только меряет и присылает числа. Звук из них делает MetaSound <code>MS_Amb_Wind</code>: он сглаживает числа (чтобы не было щелчков) и крутит ими громкость, фильтры и тона. Вот что куда идёт.</p>
+  </div>
+  <div class="panel">
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Что приходит</th><th>Что делает звук</th><th>Насколько</th></tr></thead>
+      <tbody>
+        <tr><td><code>Wind.Intensity</code> — сила у головы</td><td>Главная ручка всего звука ветра: громкость, яркость, порывы. Приходит уже с учётом бега и высоты</td><td>0 … 2; стоя на месте в обычном ветре 0.6</td></tr>
+        <tr><td><code>Wind.Exposure</code> — укрытие</td><td>Тело ветра и свист тише, всё темнее; гул тоже тише, но меньше: стены пропускают низ</td><td>тело до −24 дБ, гул до −10 дБ, яркость ×0.3</td></tr>
+        <tr><td><code>Wind.Balance</code> — где открыто</td><td>Открытое ухо громче, ухо у стены тише и глуше; ухо к ветру и окно в комнате тоже смещают панораму</td><td>каждый канал ×1.18 … ×0.50 (constant-power баланс), у стены срез ×0.5</td></tr>
+        <tr><td><code>Wind.Channel</code> — узкий проход</td><td>Порывы чаще и ярче, продольный каньон ускоряет поток (эффект Вентури до ×1.20)</td><td>темп ×1.5, громкость ×1.25, яркость ×1.2</td></tr>
+        <tr><td><code>Wind.Speed</code> — местная скорость</td><td>Нота поющего предмета</td><td>0.2 × скорость ÷ толщина</td></tr>
+        <tr><td><code>Wind.EdgeAmount</code>, <code>EdgeDiameter</code></td><td>Насколько близко поющий предмет и какой он толщины (3-голосный стерео-хор с <code>EdgePan</code>)</td><td>громкость пения с потолком <code>EdgeGain ≤ 0.35</code></td></tr>
+        <tr><td><code>Wind.FrontGust</code> — фронт у тебя</td><td>Весь ветер поднимается</td><td>до +6 дБ</td></tr>
+        <tr><td><code>Wind.EdgeFront</code> — фронт у предмета</td><td>Предмет поёт громче и выше</td><td>скорость ×1.5, нота выше</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="caption">Сглаживание в графе: геометрия за 0.5 с, фронт за 0.15 с, скорость за 2 с. Числа геометрии приходят 5 раз в секунду, фронта — 20 раз.</p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 10</div>
+  <h2>Как это крутит саунд-дизайнер</h2>
+  <div class="prose stack">
+    <p>Всё, что было выше, — двадцать с лишним чисел. Саунд-дизайнеру не надо знать, что такое турбулентность или шероховатость. Поэтому у каждой строки таблицы <code>DT_WindProfile</code> сверху стоят <b>простые ручки</b>, а плагин сам пересчитывает их в физику. Все числа, которые ты видел в главах 3–8, получаются из этих ручек.</p>
+    <p class="kid"><strong>Как в машине.</strong> Ты жмёшь газ и не думаешь, сколько топлива впрыснуть в цилиндр. Это считает компьютер машины.</p>
+    <p>Где крутить: окно <b>Tools → Wind Designer</b> или сама таблица. Ручку можно менять прямо во время игры: ветер меняется сразу, перезапуск не нужен. В окне есть картинка порывов на 2 минуты вперёд и описание словами, как ниже.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Пульт: выбери пресет и покрути</h3>
+    <div class="controls">
+      <label for="kn-preset">Пресет
+        <select id="kn-preset"></select></label>
+      <label for="kn-ter">Местность
+        <select id="kn-ter">
+          <option value="Sea">море</option>
+          <option value="Sand">песок, снег</option>
+          <option value="OpenField">поле, трава</option>
+          <option value="Farmland">поля с изгородями</option>
+          <option value="Town">посёлок</option>
+          <option value="Forest">лес</option>
+          <option value="City">город</option>
+        </select></label>
+      <label for="kn-g">Порывистость: <span id="kn-g-out" class="mono">0.50</span>
+        <input type="range" id="kn-g" min="0" max="1" step="0.05" value="0.5"></label>
+      <label for="kn-n">Порывов в минуту: <span id="kn-n-out" class="mono">2.4</span>
+        <input type="range" id="kn-n" min="0.5" max="10" step="0.1" value="2.4"></label>
+      <label for="kn-s">Укрытие стен: <span id="kn-s-out" class="mono">0.70</span>
+        <input type="range" id="kn-s" min="0" max="1" step="0.05" value="0.7"></label>
+    </div>
+    <p class="caption" id="kn-note"></p>
+    <div class="chart" id="kn-timeline"></div>
+    <p class="caption">Сила порывов у слушателя за 2 минуты при обычной силе ветра (0.6). Каждый горб — один порыв: крутой фронт, длинный хвост. Seed пресета тот же, что в игре, поэтому картинка повторяется.</p>
+    <div class="two">
+      <div class="readout">
+        <div><b id="kn-iu">—</b><span>турбулентность Iu</span></div>
+        <div><b id="kn-dur">—</b><span>длительность порыва</span></div>
+        <div><b id="kn-pause">—</b><span>пауза между порывами</span></div>
+        <div><b id="kn-real">—</b><span>порывов в минуту на самом деле</span></div>
+        <div><b id="kn-lee">—</b><span>скорость ветра в тени стены</span></div>
+        <div><b id="kn-hid">—</b><span>поющий провод за стеной</span></div>
+      </div>
+      <div class="stack">
+        <h3>То же словами</h3>
+        <ul id="kn-desc" class="stack" style="margin:0; padding-left:20px"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Что делает каждая ручка</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ручка</th><th>Что слышно</th><th>Во что превращается</th></tr></thead>
+      <tbody>
+        <tr><td>Местность</td><td>Над чем дует: от моря до города. Грубее местность — слабее ветер у ног, сильнее на крышах</td><td>шероховатость z0: 0.0002 … 2 м</td></tr>
+        <tr><td>Порывистость 0…1</td><td>0 — ровный, как над морем; 1 — рваный, хлёсткий, направление скачет</td><td>Iu 0.06 … 0.35, порыв 4.5 … 2 с, разброс 15 … 45°</td></tr>
+        <tr><td>Порывов в минуту</td><td>Сколько больших порывов проходит за минуту, неравномерно</td><td>пауза и длина пути порыва</td></tr>
+        <tr><td>Ветер при 0 / при 1, м/с</td><td>Сила ветра, когда игра говорит «штиль» и «максимум»</td><td>скорость ветра</td></tr>
+        <tr><td>Укрытие стен 0…1</td><td>Насколько стены и комнаты глушат ветер за собой</td><td>скорость в тени 0.8 … 0.15, провод за стеной 0.6 … 0.15</td></tr>
+        <tr><td>Слышать движение игрока 0…1</td><td>Бег против ветра громче, по ветру тише, падение — свой ветер</td><td>доля скорости игрока в воздухе у головы</td></tr>
+        <tr><td>Громкость следует за ветром</td><td>Natural — как ухо, Gentle — мягче, Fixed — только игра</td><td>степень 2 / 1 / 0</td></tr>
+        <tr><td>Ухо к ветру 0…1</td><td>Насколько громче ухо, повёрнутое к ветру</td><td>сдвиг баланса</td></tr>
+        <tr><td>Скорость волны порыва</td><td>1 — как в жизни, 0.5 — вдвое медленнее, удобно снимать</td><td>скорость фронта</td></tr>
+        <tr><td>Seed</td><td>То же число — те же порывы, можно повторить дубль</td><td>генератор случайностей</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="caption">Если ручек не хватает, строку переключают в режим Advanced: тогда все физические числа вводятся руками, а ручки не действуют.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Рецепты: хочу → кручу</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Хочу</th><th>Крутить</th></tr></thead>
+      <tbody>
+        <tr><td>ветер спокойнее и ровнее</td><td>Порывистость ↓, порывов в минуту ↓</td></tr>
+        <tr><td>резкие нервные порывы</td><td>Порывистость 0.8–1</td></tr>
+        <tr><td>больше порывов для видео</td><td>пресет Capture или порывов в минуту ↑; скорость волны 0.5–0.7</td></tr>
+        <tr><td>в помещении по-настоящему тихо</td><td>Укрытие стен 0.85–1</td></tr>
+        <tr><td>коридор, куда ветер задувает</td><td>Укрытие стен 0.3–0.5</td></tr>
+        <tr><td>чтобы бег не менял ветер</td><td>Слышать движение 0 или громкость Fixed</td></tr>
+        <tr><td>на крыше ревёт, на улице тихо</td><td>Местность: посёлок или город</td></tr>
+        <tr><td>стерео по центру</td><td>Ухо к ветру 0</td></tr>
+        <tr><td>одинаковые порывы в каждом дубле</td><td>не трогать Seed</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 11</div>
+  <h2>Вторая волна физики: тень, хор, рельеф, помещения и 3D-фронт</h2>
+  <div class="prose stack">
+    <p>В интерфейсе <strong>Wind 1.1</strong> (рядом с 1.0, старые звуки продолжают работать без правок) к базовым сигналам добавились пять слоёв физики и отдельный 3D-слой проходящего фронта.</p>
+  </div>
+
+  <div class="panel">
+    <h3>Что добавилось поверх базы</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Слой</th><th>Как работает</th><th>Что слышно в игре</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Высота и сквозистость препятствий</strong></td><td>Горизонтальные лучи в мировых координатах (без вращения с камерой); низкий луч видит заборы, верхний — высоту стены. За решёткой/лесом часть ветра проходит (<code>Porosity</code> на всех лучах, крыше и <code>FindEdge</code>). Длина тени зависит от высоты препятствия (<code>LeeLengthFactor</code>).</td><td>За забором 1 м ветер возвращается быстро, за стеной 8 м — тихая тень тянется далеко, а поворот головы не «ломает» укрытие.</td></tr>
+        <tr><td><strong>Резонанс (lock-in) и стерео-хор из 3 голосов</strong></td><td>Провода и мачты с собственной частотой <code>NaturalFrequency_Hz</code> «захватывают» ноту в полосе скоростей. Играют до 3 ближайших поющих (<code>Edge</code> / <code>Edge2</code> / <code>Edge3</code>) с гистерезисом, индивидуальной панорамой (<code>EdgePan</code>…<code>Edge3Pan</code>) и потолком микса (<code>EdgeLevel = 0.16</code>, <code>EdgeGain ≤ 0.35</code>).</td><td>В поле штырей звучит живой 3-голосный стерео-хор без перегруза, а ЛЭП «подхватывает» свой резонанс и держит ноту на порывах.</td></tr>
+        <tr><td><strong>Форма порыва и 2 перекрывающихся 3D-фронта</strong></td><td>Фронт имеет конечную ширину поперёк ветра (Гаусс), силу с клампом <code>0…1</code> и единую огибающую фон Кармана (<code>Wind.GustEnvelope</code>). До 2 фронтов одновременно (<code>Fronts[2]</code>) без обрыва хвоста; плагин ведёт 3D-слой <code>MS_Amb_GustFront</code> с плавной передачей громкости (<code>AdjustVolume</code>).</td><td>Порыв идёт полосой (в 60 м сбоку тихо), пики основы совпадают с проходящим фронтом, а 3D-слой мягко накрывает с наветренной стороны.</td></tr>
+        <tr><td><strong>Рельеф (Джексон–Хант) и многоэтажки</strong></td><td>Раз в секунду (1 Гц) кольцо из 8 лучей радиусом 60 м меряет перепад высот <code>Δh</code> и уклон против ветра. Множитель скорости <code>0.5…1.8×</code> без двойного учёта с высотой над землёй; трасса земли пропускает до 8 перекрытий, а над пустотой держит безопасный <code>ReferenceHeight_m</code>.</td><td>На гребне холма (+16.9 м) ветер разгоняется до <code>1.45×</code>, в низине (−14.8 м) стихает до <code>0.50×</code>, на 5-м этаже высота не проваливается.</td></tr>
+        <tr><td><strong>Помещения, проёмы, щели и Window Panning</strong></td><td>Помещение: <code>Sky &lt; 0.3</code> и <code>OmniOpen &lt; 0.4</code> (с гистерезисом). Двухступенчатая проверка неба отличает открытый козырёк от глухого коридора; при движении двери проём перепроверяется сразу. <code>Wind.Opening</code> весит проёмы по <code>cos²</code> к ветру (по ветру <code>0.2</code>), а <strong>Window Panning</strong> смещает <code>Wind.Balance</code> к открытому окну/щели. Узкие щели <code>&lt; 10 см</code> поют по Струхалю в хоре.</td><td>Окно к ветру громче глухой комнаты на <code>+25.2 LU</code> и поворачивается в ушах вместе с камерой; козырёк (<code>−42.1 LUFS</code>) звучит открыто, коридор (<code>−55.9 LUFS</code>) — глухо; дверная щель 2.5 см поёт на <code>1196 Гц</code>.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Версия 2.0: продакшен, микс, геймплей и Shipping</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Направление</th><th>Как устроено в плагине</th><th>Зачем это в реальной игре</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Микс, дакинг и реверб</strong></td><td>Калибровка под фоновый game-mix (<code>LoudnessFollowsWind = Gentle</code>, потолок <code>Level ≤ 0.85</code>, 0 клипов). Стек <code>PushWindDuck</code> / <code>PopWindDuck</code>; <code>GetSuggestedReverbSend()</code> по объёму комнаты.</td><td>Ветер не перекрикивает диалоги и шаги, мягко прибирается в катсценах без сброса физики и подсказывает посыл реверберации в комнатах.</td></tr>
+        <tr><td><strong>Особые состояния мира</strong></td><td>Автоматическое затухание под водой (<code>APhysicsVolume::bWaterVolume</code>), независимость от Slow-Mo (wall-clock <code>RealDeltaTime</code>), сброс сглаживателей при телепорте <code>&gt; 5 м</code> и плавный кроссфейд зон (<code>ZoneBlendTime_s = 1.5 с</code>) без сброса <code>Seed</code>.</td><td>Нет резких скачков при телепортах, замедлении времени, нырянии в воду и пересечении границ <code>AWindZone</code>.</td></tr>
+        <tr><td><strong>Геймплей и визуал (MPC/Niagara)</strong></td><td>Делегаты <code>OnShelterStateChanged(bInRoom, Exposure)</code> и <code>OnGustHitListener(Strength)</code>; <code>ListenerExposure</code> пишется в <code>WindFrontLateral.W</code> (<code>MPC_Wind</code> + Niagara).</td><td>Стелс, костры и тряска камеры реагируют на порывы и укрытия, а снег/пыль и трава у камеры затихают внутри помещений.</td></tr>
+        <tr><td><strong>Shipping и Editor UX</strong></td><td><code>#if !UE_BUILD_SHIPPING</code> на дебаге, читах и <code>AWindFieldQAControls</code>; цветные рамки и стрелка <code>BaseYaw_deg</code> у <code>AWindZone</code>; кнопка <strong>Tools → Wind Field → Setup Wind in Current Level</strong>.</td><td>Чистая сборка <code>Win64 Shipping</code> без утечки QA-инструментов и настройка ветра на новой карте в один клик.</td></tr>
+        <tr><td><strong>Сложные интерьеры и v2.1–2.2</strong></td><td>5-лучевой конус неба (<code>SkyConeAngle_deg = 25°</code>), 1-Bounce связанные комнаты (<code>SecondaryOpeningScale = 0.35</code>), закрытое стекло (<code>AcousticTransmission</code>), высокие окна (<code>+25°</code>), подземелья (<code>bSubterranean</code>), стерео-хор (<code>EdgeSigL/R</code> в <code>MS_Amb_Wind</code>, <code>MSP_WindGeometry</code> и <code>MS_WindBed_Sample</code>), TPS <code>CharacterPositionCameraRotation</code>, направленный Вентури (<code>ChannelVenturiMax = 1.20×</code>), плавный <code>SetProfileRow(Row, BlendTime_s)</code>, <code>SampleWindWithShelter</code>, <code>UWindAudioDriverComponent</code>, авто-подписка World Partition / PCG (<code>OnActorSpawned</code>) и гашение скорости кабины (<code>MovementAirflowScale</code>).</td><td>Балконы под козырьком громче комнат (<code>+4.5 LU</code>), закрытые стёкла мягко дышат ветром с панорамой, костры/листва слышат укрытия, погода плавно переходит в шторм, а плагин собирается автономно через <code>RunUAT BuildPlugin</code>.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Калькулятор резонанса комнаты (Гельмгольц)</h3>
+    <p class="caption">Обычная комната с окном резонирует на 5–20 Гц — это не слышимый тон, а низкочастотная пульсация («буханье», как в машине с приоткрытым окном). В графе <code>MS_Amb_Wind</code> при <code>f &lt; 30 Гц</code> работает амплитудная пульсация (LFO), а при <code>f ≥ 30 Гц</code> — резонансный полосовой гул (SVF). Покрути размеры комнаты и окна:</p>
+    <div class="controls">
+      <label for="hm-v">Объём комнаты: <span id="hm-v-out" class="mono">57.5 м³</span>
+        <input type="range" id="hm-v" min="10" max="250" step="2.5" value="57.5"></label>
+      <label for="hm-a">Площадь проёма: <span id="hm-a-out" class="mono">2.40 м²</span>
+        <input type="range" id="hm-a" min="0.05" max="6" step="0.05" value="2.4"></label>
+      <label for="hm-w">Толщина стены: <span id="hm-w-out" class="mono">0.30 м</span>
+        <input type="range" id="hm-w" min="0.1" max="1.0" step="0.05" value="0.3"></label>
+    </div>
+    <div class="readout">
+      <div><b id="hm-f">—</b><span>частота Гельмгольца f</span></div>
+      <div><b id="hm-leff">—</b><span>эффективная длина горла L_eff</span></div>
+      <div><b id="hm-mode">—</b><span>режим в MS_Amb_Wind</span></div>
+    </div>
+    <p class="caption">Формула: <code>f = (343 / 2π) · √(A / (V · L_eff))</code>, где <code>L_eff = стена + 1.7 · √(A / π)</code>. Значения по умолчанию — тестовая комната <code>room_upwind</code> в <code>L_WindField</code> (<code>f = 8.35 Гц</code>).</p>
+  </div>
+
+  <div class="panel">
+    <h3>Спектр фон Кармана vs LFO (огибающая порывов)</h3>
+    <p class="caption">Почему простой LFO звучит фальшиво: мозг за 30 секунд находит ритм. В <code>WindField</code> 32 логарифмически разнесённые синусоиды (до 8 Гц) взвешены по спектру фон Кармана <code>4T / (1 + 70.8·n²)⁵ᐟ⁶</code> с масштабом вихрей <code>L_u(z)</code> по <code>EN 1991-1-4</code>. Покрути скорость, местность и Seed:</p>
+    <div class="controls">
+      <label for="vk-u">Скорость ветра U: <span id="vk-u-out" class="mono">11.2 м/с</span>
+        <input type="range" id="vk-u" min="3" max="28" step="0.2" value="11.2"></label>
+      <label for="vk-ter">Местность (α):
+        <select id="vk-ter">
+          <option value="0.44">Море (α = 0.44)</option>
+          <option value="0.52" selected>Поле (α = 0.52)</option>
+          <option value="0.61">Лес (α = 0.61)</option>
+          <option value="0.67">Город (α = 0.67)</option>
+        </select></label>
+      <label for="vk-seed">Seed: <span id="vk-seed-out" class="mono">1234</span>
+        <input type="range" id="vk-seed" min="1" max="9999" step="1" value="1234"></label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" id="vk-lfo" checked> Показать обычный LFO для сравнения
+      </label>
+    </div>
+    <div class="readout">
+      <div><b id="vk-lu">—</b><span>масштаб вихрей L_u(10 м)</span></div>
+      <div><b id="vk-t">—</b><span>время вихря T = L_u / U</span></div>
+      <div><b id="vk-range">—</b><span>размах огибающей</span></div>
+    </div>
+    <svg id="vk-svg" viewBox="0 0 900 220" role="img" aria-label="График огибающей фон Кармана в сравнении с LFO"></svg>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>Фон Кармана (32 синусоиды)</span>
+      <span><i style="background:var(--warm)"></i>Обычный LFO (периодический)</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Вихревой захват (Lock-in ±15%): почему провод «взвыл и затих»</h3>
+    <p class="caption">Когда частота срыва вихрей <code>f = 0.2 · U / d</code> попадает в ±15% от гармоники провода (<code>f₀, 2f₀, 3f₀</code>), нота прилипает к гармонике и резко усиливается, а при дальнейшем разгоне ветра — срывается и стихает. Пример из статьи: ЛЭП <code>14 мм</code>, <code>f₀ = 75 Гц</code> (пики на <code>5.25</code>, <code>10.5</code> и <code>15.75 м/с</code>).</p>
+    <div class="controls">
+      <label for="li-d">Диаметр d: <span id="li-d-out" class="mono">14 мм</span>
+        <input type="range" id="li-d" min="4" max="30" step="1" value="14"></label>
+      <label for="li-f0">Собственная частота f₀: <span id="li-f0-out" class="mono">75 Гц</span>
+        <input type="range" id="li-f0" min="30" max="180" step="5" value="75"></label>
+      <label for="li-u">Текущий ветер U: <span id="li-u-out" class="mono">10.5 м/с</span>
+        <input type="range" id="li-u" min="2" max="22" step="0.25" value="10.5"></label>
+    </div>
+    <div class="readout">
+      <div><b id="li-fst">—</b><span>частота Струхаля f_St</span></div>
+      <div><b id="li-fout">—</b><span>итоговая нота (с lock-in)</span></div>
+      <div><b id="li-state">—</b><span>режим провода</span></div>
+    </div>
+    <svg id="li-svg" viewBox="0 0 900 230" role="img" aria-label="Кривая громкости и зон вихревого захвата поющего провода"></svg>
+    <div class="legend">
+      <span><i style="background:var(--warm)"></i>Громкость провода с lock-in</span>
+      <span><i style="background:var(--accent-soft);border:1px solid var(--accent)"></i>Зоны захвата ±15% (1-я, 2-я, 3-я гармоники)</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>2D-волна порыва на GPU (<code>MF_WindFront</code>: Along × Lat)</h3>
+    <p class="caption">Каждый пиксель листвы и травы на GPU считает силу порыва за два скалярных произведения и две экспоненты: <code>Gust = Amplitude · exp(-(D/W)²) · exp(-((Rel·Right - LatOffset)/HalfWidth)²)</code> (25% крутой передний край, 75% длинный хвост). Запусти волну и посмотри, как гнётся поле:</p>
+    <div class="controls">
+      <label for="gf-pos">Позиция фронта: <span id="gf-pos-out" class="mono">45 м</span>
+        <input type="range" id="gf-pos" min="0" max="140" step="1" value="45"></label>
+      <label for="gf-hw">Полуширина полосы (HalfWidth): <span id="gf-hw-out" class="mono">25 м</span>
+        <input type="range" id="gf-hw" min="8" max="50" step="1" value="25"></label>
+      <label for="gf-lat">Смещение поперёк (LatOffset): <span id="gf-lat-out" class="mono">0 м</span>
+        <input type="range" id="gf-lat" min="-35" max="35" step="1" value="0"></label>
+      <button type="button" id="gf-play">Пустить волну</button>
+    </div>
+    <svg id="gf-svg" viewBox="0 0 900 240" role="img" aria-label="2D карта волны порыва MF_WindFront по полю травы и листвы"></svg>
+    <p class="caption">Вид сверху на поле 140 × 80 м: стрелки и яркость показывают локальный наклон травы в каждой точке. Полоса проходит мимо крайних рядов, почти не задевая их.</p>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="chapter">
+  <div class="chapter-no">Глава 12</div>
+  <h2>Сколько это стоит компьютеру</h2>
+  <div class="prose stack">
+    <p>В сцене <code>L_WindField</code> 173+ поющих предмета (144 из них — штыри тростника в одном HISM), тестовый рельеф и 4 комнаты. Мир поделён на клетки 20 × 20 м, кольцо рельефа и уточнение проёмов работают с бюджетом 1 Гц (снаружи трасс по комнатам 0).</p>
+  </div>
+  <div class="stats">
+    <div><b>0.015–0.024 мс</b><span>замер <code>wind.Probe.Bench 500</code> (цель &lt; 0.1 мс)</span></div>
+    <div><b>40 / 40</b><span>автотестов <code>WindField.*</code> зелёные</span></div>
+    <div><b>6 сцен</b><span>акустический харнес BS.1770-4 (вкл. 4-этажное здание)</span></div>
+    <div><b>Win64 Shipping</b><span><code>RunUAT BuildPlugin</code> подтверждён (Dev + Shipping, 0 ссылок на <code>/Game/</code>)</span></div>
+    <div><b>1 Гц</b><span>бюджет кольца рельефа и уточнения проёмов</span></div>
+  </div>
+</section>
+
+<!-- Словарик -->
+<section class="chapter">
+  <div class="chapter-no">Словарик</div>
+  <h2>Слова из этой страницы</h2>
+  <div class="panel">
+    <dl class="glossary">
+      <dt>Слушатель</dt><dd>Точка, откуда игра слышит звук: камера или персонаж.</dd>
+      <dt>Укрытие (Exposure)</dt><dd>Насколько ты открыт ветру: 1 — чистое поле, 0 — закрытая комната.</dd>
+      <dt>Ветровая тень</dt><dd>Место за стеной или камнем, куда ветер не долетает напрямую; длина тени зависит от высоты препятствия.</dd>
+      <dt>Баланс</dt><dd>С какой стороны открыто: слева (−1) или справа (+1).</dd>
+      <dt>Эоловый тон</dt><dd>Звук, который ветер извлекает из тонкого предмета или узкой щели (<code>f = 0.2 · U / d</code>).</dd>
+      <dt>Lock-in (захват частоты)</dt><dd>Когда вихри срыва синхронизируются с собственной частотой провода: нота держится стабильно в полосе скоростей, а громкость растёт.</dd>
+      <dt>Фронт порыва</dt><dd>Полоса сильного порыва конечной ширины, которая катится по миру и ведёт за собой 3D-слой <code>MS_Amb_GustFront</code>.</dd>
+      <dt>Спектр фон Кармана</dt><dd>Физический закон распределения энергии порывов по частотам (наклон −5/3), по которому строится единая огибающая <code>Wind.GustEnvelope</code>.</dd>
+      <dt>Турбулентность (Iu)</dt><dd>Насколько ветер «рваный»: над морем ровный, над городом нет.</dd>
+      <dt>Пуассоновский поток</dt><dd>События, которые приходят в случайные моменты с известной средней частотой, как капли дождя.</dd>
+      <dt>Джексон–Хант</dt><dd>Модель ускорения ветра на гребнях холмов и замедления в низинах по относительной высоте <code>Δh</code>.</dd>
+      <dt>Wind.Opening</dt><dd>Открытость помещения ветру (0…1): наветренное окно впускает поток, подветренное даёт малую долю подсоса (0.2), глухая комната — 0.</dd>
+      <dt>Резонанс Гельмгольца</dt><dd>Собственная частота воздуха в комнате с открытым проёмом: ниже 30 Гц ощущается как пульсация давления («буханье»), выше 30 Гц — как полосовой гул.</dd>
+      <dt>Window Panning</dt><dd>Смещение панорамы <code>Wind.Balance</code> внутри помещения в сторону открытого окна или щели относительно поворота головы слушателя.</dd>
+      <dt>PushWindDuck / PopWindDuck</dt><dd>Стек микс-дакинга: мягко прибирает громкость ветра под диалоги, катсцены или паузу, не сбивая физику и <code>GameIntensity</code>.</dd>
+      <dt>ZoneBlendTime_s</dt><dd>Время плавного кроссфейда (1.5 с) при переходе между зонами <code>AWindZone</code> без сброса <code>Seed</code> и порывов.</dd>
+      <dt>Акустический харнес (BS.1770-4)</dt><dd>Автоматический PIE-прогон по 6 тестовым сценам с записью WAV и телеметрии 20 Гц, проверяющий LUFS, True Peak, маскировку речи, малые динамики и 0 клипов.</dd>
+      <dt>Seed</dt><dd>Число, из которого получаются все «случайные» порывы. Одинаковый seed — одинаковые порывы.</dd>
+      <dt>Воздух у головы</dt><dd>Ветер минус твоя скорость: то, что реально дует в уши.</dd>
+      <dt>Шероховатость (z0)</dt><dd>Насколько земля тормозит ветер: море гладкое, город шершавый.</dd>
+      <dt>Пресет</dt><dd>Готовая строка таблицы ветра: Default, Calm, Storm и другие.</dd>
+      <dt>Simple / Advanced</dt><dd>Режим строки: простые ручки или все физические числа руками.</dd>
+      <dt>дБ (децибел)</dt><dd>Единица громкости. −6 дБ — примерно вдвое тише по силе звука, −20 дБ — в десять раз.</dd>
+    </dl>
+  </div>
+</section>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const db = (x) => 20 * Math.log10(Math.max(x, 1e-6));
+  const fmt = (v, d = 1) => (v > 0 ? "+" : "") + v.toFixed(d);
+
+  // ---------------------------------------------------------------- tooltip helper
+  function attachTip(container) {
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    tip.hidden = true;
+    container.appendChild(tip);
+    return {
+      show(text, x, y) { tip.textContent = text; tip.style.left = x + "px"; tip.style.top = y + "px"; tip.hidden = false; },
+      hide() { tip.hidden = true; }
+    };
+  }
+  function pointIn(container, evt) {
+    const r = container.getBoundingClientRect();
+    return [evt.clientX - r.left, evt.clientY - r.top];
+  }
+
+  // ---------------------------------------------------------------- generic axes
+  function frame(container, w, h, m, x0, x1, y0, y1, xTicks, yTicks, xLabel, yLabel, xFmt, yFmt) {
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img" }, container);
+    const X = (v) => m.l + (v - x0) / (x1 - x0) * (w - m.l - m.r);
+    const Y = (v) => h - m.b - (v - y0) / (y1 - y0) * (h - m.t - m.b);
+    const g = el("g", { "font-size": 12, fill: "var(--muted)" }, svg);
+    yTicks.forEach((t) => {
+      el("line", { x1: m.l, x2: w - m.r, y1: Y(t), y2: Y(t), stroke: "var(--line)", "stroke-width": 1 }, g);
+      el("text", { x: m.l - 8, y: Y(t) + 4, "text-anchor": "end" }, g, yFmt ? yFmt(t) : t);
+    });
+    xTicks.forEach((t) => el("text", { x: X(t), y: h - m.b + 18, "text-anchor": "middle" }, g, xFmt ? xFmt(t) : t));
+    el("line", { x1: m.l, x2: w - m.r, y1: h - m.b, y2: h - m.b, stroke: "var(--muted)", "stroke-width": 1 }, g);
+    if (xLabel) el("text", { x: (m.l + w - m.r) / 2, y: h - 6, "text-anchor": "middle" }, g, xLabel);
+    if (yLabel) el("text", { x: 12, y: m.t - 10, "text-anchor": "start" }, g, yLabel);
+    return { svg, X, Y };
+  }
+
+  // ---------------------------------------------------------------- chart: Strouhal lines
+  (function strouhal() {
+    const items = [
+      { name: "штырь 2 мм", d: 2, c: "var(--s1)" }, { name: "растяжка 3 мм", d: 3, c: "var(--s2)" },
+      { name: "провод 5 мм", d: 5, c: "var(--s3)" }, { name: "антенна 8 мм", d: 8, c: "var(--s4)" },
+      { name: "ЛЭП 14 мм", d: 14, c: "var(--s5)" }, { name: "труба 25 мм", d: 25, c: "var(--s6)" }
+    ];
+    const legend = document.getElementById("legend-strouhal");
+    items.forEach((it) => { legend.insertAdjacentHTML("beforeend", `<span><i style="background:${it.c}"></i>${it.name}</span>`); });
+    const box = document.getElementById("chart-strouhal");
+    const f = (u, d) => Math.min(4000, 0.2 * u / (d / 1000));
+    const W = 760, H = 340, m = { l: 56, r: 110, t: 28, b: 44 };
+    const { svg, X, Y } = frame(box, W, H, m, 0, 20, 0, 2500, [0, 4, 8, 12, 16, 20], [0, 500, 1000, 1500, 2000, 2500],
+      "скорость ветра, м/с", "частота, Гц");
+    items.forEach((it) => {
+      let d = "";
+      for (let u = 0.5; u <= 20.001; u += 0.25) {
+        const fv = Math.min(f(u, it.d), 2500);
+        d += (d ? "L" : "M") + X(u).toFixed(1) + " " + Y(fv).toFixed(1);
+        if (fv >= 2500) break;
+      }
+      el("path", { d, fill: "none", stroke: it.c, "stroke-width": 2, "stroke-linecap": "round" }, svg);
+      const uEnd = Math.min(20, 2500 * (it.d / 1000) / 0.2);
+      const fEnd = Math.min(f(uEnd, it.d), 2500);
+      el("text", { x: X(uEnd) + 6, y: Y(fEnd) + 4, "font-size": 12, fill: "var(--fg)" }, svg, it.name);
+    });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-dasharray": "3 3", opacity: 0 }, svg);
+    const tip = attachTip(box);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const sx = (e.clientX - r.left) / r.width * W;
+      const u = clamp((sx - m.l) / (W - m.l - m.r) * 20, 0.5, 20);
+      cross.setAttribute("x1", X(u)); cross.setAttribute("x2", X(u)); cross.setAttribute("opacity", 1);
+      const [px, py] = pointIn(box, e);
+      tip.show(`${u.toFixed(1)} м/с: ` + items.map((it) => `${it.d} мм ${Math.round(f(u, it.d))} Гц`).join(" · "), px, py);
+    });
+    hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("opacity", 0); });
+    const tb = document.getElementById("table-strouhal");
+    tb.innerHTML = "<thead><tr><th>Предмет</th><th>5 м/с</th><th>11.2 м/с</th><th>16 м/с</th></tr></thead><tbody>" +
+      items.map((it) => `<tr><td>${it.name}</td><td>${Math.round(f(5, it.d))} Гц</td><td>${Math.round(f(11.2, it.d))} Гц</td><td>${Math.round(f(16, it.d))} Гц</td></tr>`).join("") + "</tbody>";
+  })();
+
+  // ---------------------------------------------------------------- Strouhal calculator + tone
+  (function calculator() {
+    const u = document.getElementById("st-u"), d = document.getElementById("st-d");
+    const NOTES = ["до", "до#", "ре", "ре#", "ми", "фа", "фа#", "соль", "соль#", "ля", "ля#", "си"];
+    function freq() { return 0.2 * Number(u.value) / (Number(d.value) / 1000); }
+    function update() {
+      document.getElementById("st-u-out").textContent = Number(u.value).toFixed(1) + " м/с";
+      const fv = freq();
+      const clipped = clamp(fv, 60, 4000);
+      document.getElementById("st-f").textContent = Math.round(fv) + " Гц" + (fv !== clipped ? " (обрезано до " + Math.round(clipped) + ")" : "");
+      const midi = Math.round(69 + 12 * Math.log2(clipped / 440));
+      document.getElementById("st-note").textContent = NOTES[((midi % 12) + 12) % 12] + " " + (Math.floor(midi / 12) - 1) + " октавы";
+    }
+    u.addEventListener("input", update);
+    d.addEventListener("change", update);
+    update();
+    let ctx = null;
+    document.getElementById("st-play").addEventListener("click", () => {
+      try {
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.frequency.value = clamp(freq(), 60, 4000);
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 0.15);
+        gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.5);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 1.6);
+      } catch (e) { /* audio unavailable: the numbers still show */ }
+    });
+  })();
+
+  // ---------------------------------------------------------------- rays demo (same formulas as the plugin)
+  (function rays() {
+    const svg = document.getElementById("rays-svg");
+    const dist = document.getElementById("wall-dist"), from = document.getElementById("wind-from"), roof = document.getElementById("roof");
+    const C = 180, S = 10; // 10 px per metre
+    function draw() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const d = Number(dist.value);
+      const up = Number(from.value); // where the wind comes from, degrees from "ahead", clockwise
+      const sky = roof.value === "1" ? 0 : 1;
+      document.getElementById("wall-dist-out").textContent = d.toFixed(1) + " м";
+      el("rect", { x: 0, y: 0, width: 360, height: 360, fill: "var(--bg)", rx: 12 }, svg);
+      // wind arrows
+      const wr = (up + 180) * Math.PI / 180; // blowing to
+      for (let k = -2; k <= 2; k++) {
+        const ox = C - Math.sin(wr) * 150 + Math.cos(wr) * k * 45, oy = C + Math.cos(wr) * 150 + Math.sin(wr) * k * 45;
+        const ex = ox + Math.sin(wr) * 30, ey = oy - Math.cos(wr) * 30;
+        el("line", { x1: ox, y1: oy, x2: ex, y2: ey, stroke: "var(--accent)", "stroke-width": 2, opacity: 0.6 }, svg);
+        el("circle", { cx: ex, cy: ey, r: 3, fill: "var(--accent)", opacity: 0.6 }, svg);
+      }
+      // wall
+      const wx = C + d * S;
+      if (wx < 356) el("rect", { x: wx, y: 14, width: 8, height: 332, fill: "var(--wall)", rx: 2 }, svg);
+      let sumO = 0, sumSide = 0, sumAbs = 0, sumUp = 0, sumW = 0;
+      for (let i = 0; i < 8; i++) {
+        const A = i * 45, a = A * Math.PI / 180;
+        const s = Math.sin(a), c = Math.cos(a);
+        let hitD = Infinity;
+        if (s > 1e-6) hitD = d / s;
+        const reach = Math.min(hitD, 15);
+        const O = hitD <= 15 ? clamp((hitD - 2) / 13, 0, 1) : 1;
+        const col = O > 0.5 ? "var(--ray-open)" : "var(--ray-closed)";
+        el("line", { x1: C, y1: C, x2: C + s * reach * S, y2: C - c * reach * S, stroke: col, "stroke-width": 2 + 2 * (1 - O), opacity: 0.4 + 0.6 * (1 - Math.abs(O - 0.5)) }, svg);
+        el("text", { x: C + s * Math.min(reach, 11) * S * 0.62 + 4, y: C - c * Math.min(reach, 11) * S * 0.62 - 4, "font-size": 11, fill: "var(--fg)" }, svg, O.toFixed(2));
+        sumO += O; sumSide += O * s; sumAbs += Math.abs(s);
+        const al = Math.max(0, Math.cos((A - up) * Math.PI / 180));
+        sumUp += O * al * al; sumW += al * al;
+      }
+      el("circle", { cx: C, cy: C, r: 9, fill: "var(--warm)" }, svg);
+      el("text", { x: C, y: C + 26, "text-anchor": "middle", "font-size": 12, fill: "var(--fg)" }, svg, "ты");
+      el("text", { x: C, y: 30, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)" }, svg, "вперёд");
+      const omni = sumO / 8, upw = sumW > 0 ? sumUp / sumW : omni;
+      const ground = 0.4 * omni + 0.6 * upw;
+      const exp = ground * lerp(lerp(0.35, 1, ground), 1, sky);
+      const bal = clamp(sumSide / (sumAbs * 0.5), -1, 1);
+      const lu = lerp(0.35, 1, upw) * lerp(0.35, 1, Math.max(sky, ground));
+      const shelter = 0.06 + 0.94 * exp;
+      const t = (bal + 1) / 2, gl = lerp(1.5, 0.3, t), gr = lerp(0.3, 1.5, t);
+      document.getElementById("r-exp").textContent = exp.toFixed(2);
+      document.getElementById("r-up").textContent = upw.toFixed(2);
+      document.getElementById("r-bal").textContent = fmt(bal, 2);
+      document.getElementById("r-u").textContent = "×" + lu.toFixed(2);
+      document.getElementById("r-body").textContent = fmt(db(shelter), 1) + " дБ";
+      document.getElementById("r-ild").textContent = fmt(db(gl / gr), 1) + " дБ";
+    }
+    [dist, from, roof].forEach((n) => n.addEventListener("input", draw));
+    draw();
+  })();
+
+  // ---------------------------------------------------------------- chart: measured places, grouped bars
+  (function places() {
+    const rows = [
+      ["Открытое поле", -32.4, -32.4], ["Стена справа", -30.6, -35.9], ["Внутри бункера", -44.0, -44.1],
+      ["За бункером (тень)", -36.2, -36.3], ["Перед бункером", -30.3, -30.3]
+    ];
+    const box = document.getElementById("chart-places");
+    const W = 760, H = 320, m = { l: 56, r: 16, t: 28, b: 56 };
+    const floor = -50, top = -25;
+    const { svg, Y } = frame(box, W, H, m, 0, 1, floor, top, [], [-50, -45, -40, -35, -30, -25], "", "dBFS, громче ↑");
+    const tip = attachTip(box);
+    const gw = (W - m.l - m.r) / rows.length, bw = Math.min(34, gw * 0.28);
+    rows.forEach((r, i) => {
+      const cx = m.l + gw * (i + 0.5);
+      [[r[1], "var(--s1)", -1, "левый"], [r[2], "var(--s2)", 1, "правый"]].forEach(([v, c, side, name]) => {
+        const x = cx + side * (bw / 2 + 1) - bw / 2;
+        const y = Y(v), h = Y(floor) - y;
+        const bar = el("path", { d: `M${x} ${Y(floor)} V${y + 4} Q${x} ${y} ${x + 4} ${y} H${x + bw - 4} Q${x + bw} ${y} ${x + bw} ${y + 4} V${Y(floor)} Z`, fill: c }, svg);
+        bar.addEventListener("pointermove", (e) => { const [px, py] = pointIn(box, e); tip.show(`${r[0]}, ${name}: ${v.toFixed(1)} dBFS`, px, py); });
+        bar.addEventListener("pointerleave", () => tip.hide());
+      });
+      el("text", { x: cx, y: H - m.b + 18, "text-anchor": "middle", "font-size": 12, fill: "var(--fg)" }, svg, r[0]);
+      const diff = r[1] - r[2];
+      if (Math.abs(diff) > 1) el("text", { x: cx, y: Y(Math.max(r[1], r[2])) - 8, "text-anchor": "middle", "font-size": 12, fill: "var(--fg)", "font-weight": 600 }, svg, `L ${fmt(diff, 1)} дБ`);
+    });
+    document.getElementById("table-places").innerHTML = "<thead><tr><th>Место</th><th>Левый</th><th>Правый</th></tr></thead><tbody>" +
+      rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1].toFixed(1)} dBFS</td><td>${r[2].toFixed(1)} dBFS</td></tr>`).join("") + "</tbody>";
+  })();
+
+  // ---------------------------------------------------------------- chart: gust profile
+  const U = 11.2, LEN = U * 3.25, LEAD = 0.25 * LEN, TAIL = 0.75 * LEN;
+  const prof = (x) => { const w = x > 0 ? LEAD : TAIL; return Math.exp(-(x / w) * (x / w)); };
+  (function profile() {
+    const box = document.getElementById("chart-profile");
+    const W = 760, H = 280, m = { l: 56, r: 20, t: 28, b: 44 };
+    const { svg, X, Y } = frame(box, W, H, m, -60, 30, 0, 1, [-60, -45, -30, -15, 0, 15, 30], [0, 0.25, 0.5, 0.75, 1],
+      "метры от фронта: слева — уже прошёл, справа — ещё не дошёл", "сила порыва", null, (t) => t.toFixed(2));
+    let d = "", area = `M${X(-60)} ${Y(0)}`;
+    for (let x = -60; x <= 30.01; x += 0.5) { d += (d ? "L" : "M") + X(x).toFixed(1) + " " + Y(prof(x)).toFixed(1); area += `L${X(x).toFixed(1)} ${Y(prof(x)).toFixed(1)}`; }
+    area += `L${X(30)} ${Y(0)} Z`;
+    el("path", { d: area, fill: "var(--s1)", opacity: 0.15 }, svg);
+    el("path", { d, fill: "none", stroke: "var(--s1)", "stroke-width": 2 }, svg);
+    [[LEAD, "передний край 9.1 м"], [-TAIL, "хвост 27.3 м"]].forEach(([x, label]) => {
+      el("line", { x1: X(x), x2: X(x), y1: Y(0), y2: Y(prof(x)), stroke: "var(--muted)", "stroke-dasharray": "3 3" }, svg);
+      el("circle", { cx: X(x), cy: Y(prof(x)), r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      el("text", { x: X(x) + (x > 0 ? 8 : -8), y: Y(prof(x)) - 8, "text-anchor": x > 0 ? "start" : "end", "font-size": 12, fill: "var(--fg)" }, svg, x < 0 ? label + " (сила 0.37)" : label);
+    });
+    const tip = attachTip(box);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const x = -60 + ((e.clientX - r.left) / r.width * W - m.l) / (W - m.l - m.r) * 90;
+      const [px, py] = pointIn(box, e);
+      tip.show(`${x.toFixed(1)} м: сила ${prof(x).toFixed(2)}`, px, py);
+    });
+    hit.addEventListener("pointerleave", () => tip.hide());
+  })();
+
+  // ---------------------------------------------------------------- front through the reeds
+  (function reeds() {
+    const svg = document.getElementById("front-svg");
+    const t = document.getElementById("front-t");
+    const RODS = 14, X0 = 40, STEP = 58, A = 0.8, START = -30, YOU = 6; // you stand by rod 6
+    function draw() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const time = Number(t.value);
+      document.getElementById("front-t-out").textContent = time.toFixed(1) + " с";
+      const frontM = START + U * time;
+      el("rect", { x: 0, y: 0, width: 900, height: 200, rx: 12, fill: "var(--bg)" }, svg);
+      for (let i = 0; i < RODS; i++) {
+        const posM = i * 5; // rods every 5 m
+        const g = A * prof(posM - frontM);
+        const x = X0 + i * STEP;
+        el("rect", { x: x - 3, y: 60, width: 6, height: 110, rx: 3, fill: "var(--wall)" }, svg);
+        el("circle", { cx: x, cy: 56, r: 10 + 10 * g, fill: "var(--warm)", opacity: 0.15 + 0.85 * g }, svg);
+        if (i === YOU) {
+          el("text", { x, y: 192, "text-anchor": "middle", "font-size": 13, fill: "var(--fg)", "font-weight": 600 }, svg, `ты: ${g.toFixed(2)}`);
+        }
+      }
+      const fx = X0 + (frontM / 5) * STEP;
+      if (fx > -20 && fx < 920) {
+        el("line", { x1: fx, x2: fx, y1: 20, y2: 180, stroke: "var(--accent)", "stroke-width": 3, "stroke-dasharray": "6 4" }, svg);
+        el("text", { x: fx + 6, y: 30, "font-size": 12, fill: "var(--accent)" }, svg, "фронт →");
+      }
+    }
+    t.addEventListener("input", draw);
+    let raf = 0;
+    document.getElementById("front-play").addEventListener("click", () => {
+      cancelAnimationFrame(raf);
+      const t0 = performance.now();
+      const step = (now) => {
+        const s = (now - t0) / 1000;
+        t.value = Math.min(16, s).toFixed(1);
+        draw();
+        if (s < 16) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    });
+    draw();
+  })();
+
+  // ---------------------------------------------------------------- gust statistics (same formulas, seeded)
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const R = rng(42);
+  const gauss = () => Math.sqrt(-2 * Math.log(Math.max(R(), 1e-6))) * Math.cos(2 * Math.PI * R());
+  const N = 4000;
+  const pauseNew = [], pauseOld = [], s02 = [], s03 = [], yawNew = [], yawOld = [];
+  for (let i = 0; i < N; i++) {
+    pauseNew.push(clamp(-14 * Math.log(Math.max(1 - R(), 1e-6)), 2.4, 50));
+    pauseOld.push(8 + 12 * R());
+    const g = clamp(3 + 0.6 * gauss(), 1, 5);
+    s02.push(clamp(g * 0.2 / 0.6, 0.15, 1.6));
+    s03.push(clamp(clamp(3 + 0.6 * gauss(), 1, 5) * 0.3 / 0.6, 0.15, 1.6));
+    yawNew.push(clamp(8.53 * gauss(), -35, 35));
+    yawOld.push(-35 + 70 * R());
+  }
+  function hist(values, lo, hi, step) {
+    const n = Math.round((hi - lo) / step), out = new Array(n).fill(0);
+    values.forEach((v) => { const k = Math.floor((v - lo) / step); if (k >= 0 && k < n) out[k]++; else if (v >= hi) out[n - 1]++; });
+    return out;
+  }
+  function groupedHist(boxId, a, b, lo, hi, step, xLabel, xTicks, xFmt, names) {
+    const box = document.getElementById(boxId);
+    const ha = hist(a, lo, hi, step), hb = hist(b, lo, hi, step);
+    const yMax = Math.ceil(Math.max(...ha, ...hb) / 100) * 100;
+    const W = 760, H = 300, m = { l: 52, r: 16, t: 28, b: 46 };
+    const yt = []; for (let v = 0; v <= yMax; v += yMax / 4) yt.push(Math.round(v));
+    const { svg, X, Y } = frame(box, W, H, m, lo, hi, 0, yMax, xTicks, yt, xLabel, "порывов", xFmt);
+    const tip = attachTip(box);
+    const bw = (X(lo + step) - X(lo)) / 2 - 1.5;
+    ha.forEach((_, k) => {
+      [[ha[k], "var(--s1)", 0, names[0]], [hb[k], "var(--s2)", 1, names[1]]].forEach(([v, c, j, nm]) => {
+        if (!v) return;
+        const x = X(lo + k * step) + 1 + j * (bw + 1), y = Y(v);
+        const r = Math.min(4, bw / 2);
+        const bar = el("path", { d: `M${x} ${Y(0)} V${y + r} Q${x} ${y} ${x + r} ${y} H${x + bw - r} Q${x + bw} ${y} ${x + bw} ${y + r} V${Y(0)} Z`, fill: c }, svg);
+        bar.addEventListener("pointermove", (e) => { const [px, py] = pointIn(box, e); tip.show(`${nm}: ${(lo + k * step).toFixed(1)}…${(lo + (k + 1) * step).toFixed(1)} — ${v}`, px, py); });
+        bar.addEventListener("pointerleave", () => tip.hide());
+      });
+    });
+  }
+  groupedHist("chart-pause", pauseNew, pauseOld, 0, 50, 2.5, "пауза до следующего порыва, секунд", [0, 10, 20, 30, 40, 50], null, ["стало", "было"]);
+  groupedHist("chart-strength", s02, s03, 0, 1.6, 0.1, "сила порыва", [0, 0.4, 0.8, 1.2, 1.6], (t) => t.toFixed(1), ["поле", "город"]);
+  groupedHist("chart-yaw", yawNew, yawOld, -36, 36, 4, "отклонение, градусы", [-36, -18, 0, 18, 36], null, ["стало", "было"]);
+
+  // ---------------------------------------------------------------- chart: speed from intensity
+  (function speed() {
+    const box = document.getElementById("chart-speed");
+    const W = 760, H = 280, m = { l: 52, r: 20, t: 28, b: 44 };
+    const { svg, X, Y } = frame(box, W, H, m, 0, 1, 0, 16, [0, 0.25, 0.5, 0.75, 1], [0, 4, 8, 12, 16], "сила ветра (Intensity)", "скорость, м/с", (t) => t.toFixed(2));
+    el("path", { d: `M${X(0)} ${Y(4)} L${X(1)} ${Y(16)}`, stroke: "var(--s1)", "stroke-width": 2, fill: "none" }, svg);
+    const tip = attachTip(box);
+    [[0.35, "тихая зона"], [0.6, "обычно"], [0.95, "шторм"]].forEach(([i, name]) => {
+      const v = 4 + 12 * i;
+      const dot = el("circle", { cx: X(i), cy: Y(v), r: 6, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+      el("text", { x: X(i) - 10, y: Y(v) - 12, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, svg, `${name}: ${v.toFixed(1)} м/с`);
+      dot.addEventListener("pointermove", (e) => { const [px, py] = pointIn(box, e); tip.show(`${name}: Intensity ${i}, ${v.toFixed(1)} м/с`, px, py); });
+      dot.addEventListener("pointerleave", () => tip.hide());
+    });
+  })();
+
+  // ---------------------------------------------------------------- shared: terrain and height profile (same as the plugin)
+  const Z0 = { Sea: 0.0002, Sand: 0.005, OpenField: 0.03, Farmland: 0.1, Town: 0.5, Forest: 1.0, City: 2.0 };
+  const heightFactor = (h, z0, ref) => {
+    ref = ref || 1.7;
+    if (z0 <= 0) return 1;
+    const z = Math.max(h, Math.max(0.5, 2 * z0)), zr = Math.max(ref, 2 * z0);
+    return clamp(Math.log(z / z0) / Math.log(zr / z0), 0, 3);
+  };
+  const LAW = { Natural: 2, Gentle: 1, Fixed: 0 };
+  const U0 = 11.2; // Default at intensity 0.6
+  const headIntensity = (air, e) => e <= 0 ? 0.6 : clamp(0.6 * Math.pow(Math.max(air, 0) / U0, e), 0, 2);
+
+  // ---------------------------------------------------------------- reactor axis
+  (function axis() {
+    const svg = document.getElementById("ax-svg"), a = document.getElementById("ax-a");
+    function draw() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      const deg = Number(a.value), k = Math.sin(deg * Math.PI / 180);
+      document.getElementById("ax-a-out").textContent = deg + "°";
+      document.getElementById("ax-k").textContent = Math.round(k * 100) + " %";
+      document.getElementById("ax-db").textContent = k < 0.02 ? "тишина" : fmt(db(k), 1) + " дБ";
+      el("rect", { x: 0, y: 0, width: 360, height: 220, rx: 12, fill: "var(--bg)" }, svg);
+      for (let j = -2; j <= 2; j++) {
+        const y = 110 + j * 34;
+        el("line", { x1: 20, y1: y, x2: 80, y2: y, stroke: "var(--accent)", "stroke-width": 2, opacity: 0.6 }, svg);
+        el("circle", { cx: 80, cy: y, r: 3, fill: "var(--accent)", opacity: 0.6 }, svg);
+      }
+      el("text", { x: 20, y: 22, "font-size": 12, fill: "var(--muted)" }, svg, "ветер →");
+      const r = deg * Math.PI / 180, L = 72;
+      el("line", { x1: 210 - Math.cos(r) * L, y1: 110 + Math.sin(r) * L, x2: 210 + Math.cos(r) * L, y2: 110 - Math.sin(r) * L,
+        stroke: "var(--wall)", "stroke-width": 6, "stroke-linecap": "round" }, svg);
+      const glow = el("circle", { cx: 210, cy: 110, r: 8 + 22 * k, fill: "var(--warm)", opacity: 0.12 + 0.6 * k }, svg);
+      el("text", { x: 210, y: 208, "text-anchor": "middle", "font-size": 12, fill: "var(--fg)" }, svg, k < 0.02 ? "провод молчит" : "провод поёт");
+    }
+    a.addEventListener("input", draw);
+    draw();
+  })();
+
+  // ---------------------------------------------------------------- head: running, height, ear
+  (function head() {
+    const ids = ["hd-run", "hd-from", "hd-h", "hd-ter", "hd-law"], n = {};
+    ids.forEach((id) => { n[id] = document.getElementById(id); });
+    const svg = document.getElementById("hd-svg");
+    function arrow(x1, y1, x2, y2, col, w) {
+      if (Math.hypot(x2 - x1, y2 - y1) < 2) return;
+      el("line", { x1, y1, x2, y2, stroke: col, "stroke-width": w, "stroke-linecap": "round" }, svg);
+      const a = Math.atan2(y2 - y1, x2 - x1), h = 6 + w;
+      el("path", { d: `M${x2} ${y2} L${x2 - h * Math.cos(a - 0.45)} ${y2 - h * Math.sin(a - 0.45)} L${x2 - h * Math.cos(a + 0.45)} ${y2 - h * Math.sin(a + 0.45)} Z`, fill: col }, svg);
+    }
+    function draw() {
+      const run = Number(n["hd-run"].value), from = Number(n["hd-from"].value), h = Number(n["hd-h"].value);
+      const e = LAW[n["hd-law"].value], H = heightFactor(h, Z0[n["hd-ter"].value]);
+      document.getElementById("hd-run-out").textContent = run.toFixed(1) + " м/с";
+      document.getElementById("hd-h-out").textContent = h.toFixed(1) + " м";
+      const Uh = U0 * H, th = from * Math.PI / 180;
+      const fx = Math.sin(th), fy = Math.cos(th);            // where the wind comes from (x right, y ahead)
+      const wx = -fx * Uh, wy = -fy * Uh;                     // wind velocity
+      const ax = wx, ay = wy - run;                           // air at the head
+      const A = Math.hypot(ax, ay), I = headIntensity(A, e);
+      const side = A > 1e-3 ? -ax / A : 0;                    // +1 = the air comes from the right
+      const push = 0.5 * clamp(A / U0, 0, 1.5) * side, t = (push + 1) / 2;
+      const ild = db(lerp(1.5, 0.3, t) / lerp(0.3, 1.5, t));
+      document.getElementById("hd-u").textContent = Uh.toFixed(1) + " м/с";
+      document.getElementById("hd-air").textContent = A.toFixed(1) + " м/с";
+      document.getElementById("hd-i").textContent = I.toFixed(2);
+      document.getElementById("hd-db").textContent = I < 0.006 ? "почти тишина" : fmt(db(I / 0.6), 1) + " дБ";
+      document.getElementById("hd-ear").textContent = Math.abs(ild) < 0.5 ? "одинаково" : (ild > 0 ? "левое на " : "правое на ") + Math.abs(ild).toFixed(1) + " дБ";
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      el("rect", { x: 0, y: 0, width: 360, height: 300, rx: 12, fill: "var(--bg)" }, svg);
+      const C = [180, 160], S = 5; // px per m/s
+      const ox = C[0] + fx * 120 + fy * 70, oy = C[1] - fy * 120 + fx * 70;   // wind arrow beside the air arrow
+      arrow(ox, oy, ox + wx * S, oy - wy * S, "var(--accent)", 2);
+      arrow(C[0] - 50, C[1] + 40, C[0] - 50, C[1] + 40 - run * S, "var(--warm)", 2);
+      const ux = A > 1e-3 ? ax / A : 0, uy = A > 1e-3 ? ay / A : 0;   // stop at the face, not under the head
+      arrow(C[0] - ax * S - ux * 26, C[1] + ay * S + uy * 26, C[0] - ux * 26, C[1] + uy * 26, "var(--fg)", 5);
+      el("ellipse", { cx: C[0], cy: C[1], rx: 18, ry: 22, fill: "var(--surface)", stroke: "var(--fg)", "stroke-width": 2 }, svg);
+      el("circle", { cx: C[0] - 20, cy: C[1], r: 5, fill: ild > 0.5 ? "var(--warm)" : "var(--muted)" }, svg);
+      el("circle", { cx: C[0] + 20, cy: C[1], r: 5, fill: ild < -0.5 ? "var(--warm)" : "var(--muted)" }, svg);
+      el("text", { x: C[0], y: 22, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)" }, svg, "вперёд ↑");
+      el("text", { x: C[0] - 34, y: C[1] + 4, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, svg, "L");
+      el("text", { x: C[0] + 34, y: C[1] + 4, "font-size": 12, fill: "var(--fg)" }, svg, "R");
+    }
+    ids.forEach((id) => n[id].addEventListener("input", draw));
+    draw();
+  })();
+
+  // ---------------------------------------------------------------- chart: loudness vs running speed
+  (function runChart() {
+    const box = document.getElementById("chart-run");
+    const W = 760, H = 300, m = { l: 56, r: 20, t: 28, b: 46 };
+    const { svg, X, Y } = frame(box, W, H, m, -10, 10, -30, 12, [-10, -5, 0, 5, 10], [-30, -20, -10, 0, 10],
+      "бег, м/с: слева — по ветру, справа — навстречу", "дБ против «стоишь»", (t) => (t > 0 ? "+" : "") + t);
+    const laws = [["Natural", "var(--s1)"], ["Gentle", "var(--s2)"], ["Fixed", "var(--s3)"]];
+    const val = (v, e) => clamp(db(headIntensity(Math.abs(U0 + v), e) / 0.6), -30, 12);
+    laws.forEach(([name, c]) => {
+      let d = "";
+      for (let v = -10; v <= 10.001; v += 0.1) d += (d ? "L" : "M") + X(v).toFixed(1) + " " + Y(val(v, LAW[name])).toFixed(1);
+      el("path", { d, fill: "none", stroke: c, "stroke-width": 2 }, svg);
+    });
+    el("line", { x1: X(0), x2: X(0), y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-dasharray": "3 3" }, svg);
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--muted)", opacity: 0 }, svg);
+    const tip = attachTip(box);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const v = clamp(-10 + ((e.clientX - r.left) / r.width * W - m.l) / (W - m.l - m.r) * 20, -10, 10);
+      cross.setAttribute("x1", X(v)); cross.setAttribute("x2", X(v)); cross.setAttribute("opacity", 1);
+      const [px, py] = pointIn(box, e);
+      tip.show(`${v.toFixed(1)} м/с: ` + laws.map(([nm]) => `${nm} ${fmt(val(v, LAW[nm]), 1)} дБ`).join(" · "), px, py);
+    });
+    hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("opacity", 0); });
+  })();
+
+  // ---------------------------------------------------------------- chart: wind vs height
+  (function heightChart() {
+    const box = document.getElementById("chart-height");
+    const W = 760, H = 340, m = { l: 56, r: 90, t: 28, b: 46 };
+    const { svg, X, Y } = frame(box, W, H, m, 0, 3.2, 0, 40, [0, 0.5, 1, 1.5, 2, 2.5, 3], [0, 10, 20, 30, 40],
+      "во сколько раз сильнее, чем у ушей", "высота, м", (t) => "×" + t, null);
+    const ters = [["Sea", "море", "var(--s1)"], ["OpenField", "поле", "var(--s2)"], ["Town", "посёлок", "var(--s3)"], ["City", "город", "var(--s4)"]];
+    el("line", { x1: X(1), x2: X(1), y1: m.t, y2: H - m.b, stroke: "var(--muted)", "stroke-dasharray": "3 3" }, svg);
+    el("text", { x: X(1) + 4, y: m.t + 12, "font-size": 12, fill: "var(--muted)" }, svg, "как у ушей");
+    ters.forEach(([k, name, c]) => {
+      let d = "";
+      for (let h = 0.5; h <= 40.001; h += 0.25) d += (d ? "L" : "M") + X(heightFactor(h, Z0[k])).toFixed(1) + " " + Y(h).toFixed(1);
+      el("path", { d, fill: "none", stroke: c, "stroke-width": 2 }, svg);
+      el("text", { x: X(heightFactor(40, Z0[k])) + 6, y: Y(40) + 4 + (k === "City" ? 14 : 0), "font-size": 12, fill: "var(--fg)" }, svg, name);
+    });
+    const tip = attachTip(box);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect();
+      const h = clamp((H - m.b - (e.clientY - r.top) / r.height * H) / (H - m.t - m.b) * 40, 0.5, 40);
+      const [px, py] = pointIn(box, e);
+      tip.show(`${h.toFixed(1)} м: ` + ters.map(([k, name]) => `${name} ×${heightFactor(h, Z0[k]).toFixed(2)}`).join(" · "), px, py);
+    });
+    hit.addEventListener("pointerleave", () => tip.hide());
+    const hs = [0.5, 1.7, 5, 10, 20, 40];
+    document.getElementById("table-height").innerHTML = "<thead><tr><th>Высота</th>" + ters.map((t) => `<th>${t[1]}</th>`).join("") + "</tr></thead><tbody>" +
+      hs.map((h) => `<tr><td>${h} м</td>` + ters.map(([k]) => `<td>×${heightFactor(h, Z0[k]).toFixed(2)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+  })();
+
+  // ---------------------------------------------------------------- sound designer's knobs (same as FWindProfileRow::Resolved)
+  (function knobs() {
+    const PRESETS = [{"name": "Default", "note": "Открытое поле, средний ветер. Так звучит демо.", "ter": "OpenField", "g": 0.5, "n": 2.4, "s": 0.7, "min": 4.0, "max": 16.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Calm", "note": "Тихий день: лёгкий ветерок, редкие мягкие порывы.", "ter": "OpenField", "g": 0.3, "n": 1.2, "s": 0.7, "min": 1.0, "max": 6.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Coast", "note": "Берег моря: ровный сильный ветер, мало резких порывов.", "ter": "Sea", "g": 0.25, "n": 1.8, "s": 0.7, "min": 5.0, "max": 18.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Desert", "note": "Песчаная или снежная равнина: открыто, ветер ровный.", "ter": "Sand", "g": 0.45, "n": 2.0, "s": 0.7, "min": 3.0, "max": 15.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Forest", "note": "В лесу: у земли слабый и рваный, над деревьями намного сильнее.", "ter": "Forest", "g": 0.7, "n": 3.0, "s": 0.85, "min": 2.0, "max": 10.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Town", "note": "Посёлок с низкими домами: порывисто, часто есть укрытие.", "ter": "Town", "g": 0.75, "n": 3.5, "s": 0.8, "min": 3.0, "max": 13.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "City", "note": "Между высокими домами: рвано, хлёстко, направление скачет.", "ter": "City", "g": 0.9, "n": 4.0, "s": 0.85, "min": 3.0, "max": 14.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Ridge", "note": "Горный хребет: сильно, порывисто, спрятаться негде.", "ter": "OpenField", "g": 0.6, "n": 3.0, "s": 0.6, "min": 8.0, "max": 25.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Storm", "note": "Шторм: очень сильно и очень порывисто.", "ter": "OpenField", "g": 0.85, "n": 6.0, "s": 0.7, "min": 12.0, "max": 30.0, "ss": 1.0, "span": 6000.0, "seed": 1234}, {"name": "Capture", "note": "Для съёмки: порывы чаще и медленнее идут по уровню.", "ter": "OpenField", "g": 0.65, "n": 4.0, "s": 0.7, "min": 4.0, "max": 16.0, "ss": 0.7, "span": 6000.0, "seed": 7}];
+    const sel = document.getElementById("kn-preset");
+    PRESETS.forEach((p, i) => sel.insertAdjacentHTML("beforeend", `<option value="${i}">${p.name}</option>`));
+    const ter = document.getElementById("kn-ter"), g = document.getElementById("kn-g"), nn = document.getElementById("kn-n"), sh = document.getElementById("kn-s");
+    function resolve(p) {
+      const G = clamp(p.g, 0, 1), S = clamp(p.s, 0, 1);
+      const Iu = lerp(0.06, 0.35, G), dur = lerp(4.5, 2, G), yaw = lerp(15, 45, G);
+      const period = 60 / clamp(p.n, 0.5, 30);
+      const ws = Math.max(lerp(p.min, p.max, 0.6) * p.ss, 0.5);
+      const span = clamp(0.35 * period * ws * 100, Math.min(2500, p.span), p.span);
+      const crossing = 2 * span / 100 / ws;
+      const meanPause = Math.max(period - crossing, 1) / 1.06;
+      const imin = 0.6 * meanPause, imax = 1.4 * meanPause;
+      const real = 60 / Math.max(crossing + 0.5 * (imin + imax) * 1.06, 0.5);
+      return { Iu, dur, yaw, ws, crossing, imin, imax, real, lee: lerp(0.8, 0.15, S), hid: lerp(0.6, 0.15, S),
+        tower: heightFactor(20, Z0[p.ter]) };
+    }
+    function timeline(p, r) {
+      const box = document.getElementById("kn-timeline");
+      box.innerHTML = "";
+      const W = 760, H = 220, m = { l: 44, r: 16, t: 24, b: 44 };
+      const { svg, X, Y } = frame(box, W, H, m, 0, 120, 0, 1.7, [0, 20, 40, 60, 80, 100, 120], [0, 0.5, 1, 1.5], "секунды", "сила", null, (t) => t.toFixed(1));
+      const rnd = rng(p.seed), gs = () => Math.sqrt(-2 * Math.log(Math.max(rnd(), 1e-6))) * Math.cos(2 * Math.PI * rnd());
+      const gusts = [];
+      let t = 0.3 * r.imin;
+      while (t < 125) {
+        const peak = t + r.crossing / 2;
+        gusts.push([peak, clamp(clamp(3 + 0.6 * gs(), 1, 5) * r.Iu / 0.6, 0.15, 1.6)]);
+        const mean = 0.5 * (r.imin + r.imax);
+        t += r.crossing + clamp(-mean * Math.log(Math.max(1 - rnd(), 1e-6)), 0.3 * r.imin, 2.5 * r.imax) * 1.06;
+      }
+      const lead = 0.25 * r.dur, tail = 0.75 * r.dur;
+      let d = "", area = `M${X(0)} ${Y(0)}`;
+      for (let x = 0; x <= 120.001; x += 0.1) {
+        let v = 0;
+        gusts.forEach(([c, a]) => { const w = x < c ? lead : tail; v = Math.max(v, a * Math.exp(-((x - c) / w) * ((x - c) / w))); });
+        d += (d ? "L" : "M") + X(x).toFixed(1) + " " + Y(v).toFixed(1);
+        area += `L${X(x).toFixed(1)} ${Y(v).toFixed(1)}`;
+      }
+      area += `L${X(120)} ${Y(0)} Z`;
+      el("path", { d: area, fill: "var(--s1)", opacity: 0.15 }, svg);
+      el("path", { d, fill: "none", stroke: "var(--s1)", "stroke-width": 2 }, svg);
+      const count = gusts.filter(([c]) => c <= 120).length;
+      el("text", { x: W - m.r, y: m.t - 8, "text-anchor": "end", "font-size": 12, fill: "var(--fg)" }, svg, `за 2 минуты: ${count} порывов`);
+    }
+    function render() {
+      const p = Object.assign({}, PRESETS[Number(sel.value)], { ter: ter.value, g: Number(g.value), n: Number(nn.value), s: Number(sh.value) });
+      const r = resolve(p);
+      document.getElementById("kn-g-out").textContent = p.g.toFixed(2);
+      document.getElementById("kn-n-out").textContent = p.n.toFixed(1);
+      document.getElementById("kn-s-out").textContent = p.s.toFixed(2);
+      document.getElementById("kn-note").textContent = `${p.name}: ${p.note} Ветер ${p.min}–${p.max} м/с.`;
+      document.getElementById("kn-iu").textContent = r.Iu.toFixed(2);
+      document.getElementById("kn-dur").textContent = r.dur.toFixed(1) + " с";
+      document.getElementById("kn-pause").textContent = (r.imin * 1.06).toFixed(0) + "–" + (r.imax * 1.06).toFixed(0) + " с";
+      document.getElementById("kn-real").textContent = r.real.toFixed(1);
+      document.getElementById("kn-lee").textContent = Math.round(r.lee * 100) + " %";
+      document.getElementById("kn-hid").textContent = Math.round(r.hid * 100) + " %";
+      const strength = 3 * r.Iu / 0.6, sigma = Math.atan(0.75 * r.Iu) * 180 / Math.PI;
+      const capped = r.real < p.n * 0.9;
+      const lines = [
+        `Около ${r.real.toFixed(1)} больших порывов в минуту, неравномерно: то два подряд, то долгое затишье.` +
+          (capped ? ` Просили ${p.n.toFixed(1)}, но при таком ветре порыв не успевает пройти уровень: больше не получится. Подними скорость ветра.` : ""),
+        `Порыв длится около ${r.dur.toFixed(1)} с, сила в среднем ${strength.toFixed(1)} — ` +
+          (r.Iu < 0.12 ? "гладко, как над морем." : r.Iu < 0.25 ? "как в чистом поле." : "рвано, как среди деревьев и домов."),
+        `Почти все порывы отклоняются от основного ветра не больше чем на ${(2 * sigma).toFixed(0)}°.`,
+        `За стеной поток падает до ${Math.round(r.lee * 100)} %, поющий провод за стеной слышен на ${Math.round(r.hid * 100)} %.`,
+        r.tower >= 2.99 ? "Среди деревьев и домов у ушей ветер ослаблен; на 20-метровой крыше он примерно втрое сильнее (больше ×3 плагин не даёт)."
+          : `На 20-метровой вышке ветер в ${r.tower.toFixed(1)} раза сильнее, чем у ушей.`,
+        `Порыв идёт по уровню со скоростью ${r.ws.toFixed(0)} м/с.`
+      ];
+      document.getElementById("kn-desc").innerHTML = lines.map((l) => `<li>${l}</li>`).join("");
+      timeline(p, r);
+    }
+    function load() {
+      const p = PRESETS[Number(sel.value)];
+      ter.value = p.ter; g.value = p.g; nn.value = p.n; sh.value = p.s;
+      render();
+    }
+    sel.addEventListener("change", load);
+    [ter, g, nn, sh].forEach((x) => x.addEventListener("input", render));
+    load();
+  })();
+
+  // ---------------------------------------------------------------- Helmholtz room resonance calculator
+  (function helmholtz() {
+    const v = document.getElementById("hm-v"), a = document.getElementById("hm-a"), w = document.getElementById("hm-w");
+    if (!v || !a || !w) return;
+    function update() {
+      const V = Number(v.value), A = Number(a.value), W = Number(w.value);
+      document.getElementById("hm-v-out").textContent = V.toFixed(1) + " м³";
+      document.getElementById("hm-a-out").textContent = A.toFixed(2) + " м²";
+      document.getElementById("hm-w-out").textContent = W.toFixed(2) + " м";
+      const leff = W + 1.7 * Math.sqrt(A / Math.PI);
+      const f = (343 / (2 * Math.PI)) * Math.sqrt(A / (V * leff));
+      document.getElementById("hm-f").textContent = f.toFixed(2) + " Гц";
+      document.getElementById("hm-leff").textContent = leff.toFixed(2) + " м";
+      document.getElementById("hm-mode").textContent = f < 25 ? "пульсация (LFO)" : (f < 35 ? "переход пульсация ↔ гул" : "полосовой гул (SVF)");
+    }
+    [v, a, w].forEach((x) => x.addEventListener("input", update));
+    update();
+  })();
+
+  // ---------------------------------------------------------------- Von Karman vs LFO interactive chart
+  (function vonKarmanLab() {
+    const uEl = document.getElementById("vk-u"), terEl = document.getElementById("vk-ter"),
+          seedEl = document.getElementById("vk-seed"), lfoEl = document.getElementById("vk-lfo"),
+          svg = document.getElementById("vk-svg");
+    if (!uEl || !svg) return;
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function render() {
+      const U = Number(uEl.value), alpha = Number(terEl.value), seed = Number(seedEl.value), showLfo = lfoEl.checked;
+      document.getElementById("vk-u-out").textContent = U.toFixed(1) + " м/с";
+      document.getElementById("vk-seed-out").textContent = String(seed);
+      const Lu = 300 * Math.pow(10 / 200, alpha);
+      const T = Lu / U;
+      document.getElementById("vk-lu").textContent = Lu.toFixed(1) + " м";
+      document.getElementById("vk-t").textContent = T.toFixed(2) + " с";
+
+      const rnd = mulberry32(seed);
+      const freqs = [], weights = [], phases = [];
+      for (let i = 0; i < 32; i++) {
+        const f = 0.02 * Math.pow(8.0 / 0.02, i / 31);
+        const n = f * T;
+        const S = (4 * T) / Math.pow(1 + 70.8 * n * n, 5 / 6);
+        const df = f * (Math.log(8.0 / 0.02) / 31);
+        freqs.push(f); weights.push(Math.sqrt(S * df)); phases.push(rnd() * Math.PI * 2);
+      }
+      const wn = Math.sqrt(weights.reduce((a, b) => a + b * b, 0));
+      const W = 900, H = 220, m = { l: 46, r: 16, t: 16, b: 30 };
+      const N = 260, vals = [], lfoVals = [];
+      let vmin = 1, vmax = 0;
+      for (let k = 0; k < N; k++) {
+        const t = (60 * k) / (N - 1);
+        let s = 0;
+        for (let i = 0; i < 32; i++) s += (weights[i] / wn) * Math.sin(2 * Math.PI * freqs[i] * t + phases[i]);
+        const v = Math.max(0.02, Math.min(0.98, 0.48 + 0.19 * s));
+        vals.push(v);
+        if (v < vmin) vmin = v;
+        if (v > vmax) vmax = v;
+        lfoVals.push(0.48 + 0.24 * Math.sin(2 * Math.PI * 0.14 * t));
+      }
+      document.getElementById("vk-range").textContent = vmin.toFixed(2) + "–" + vmax.toFixed(2);
+      svg.innerHTML = "";
+      const sx = (k) => m.l + (k / (N - 1)) * (W - m.l - m.r);
+      const sy = (v) => H - m.b - v * (H - m.t - m.b);
+      for (const yv of [0, 0.25, 0.5, 0.75, 1]) {
+        const yy = sy(yv);
+        el("line", { x1: m.l, y1: yy, x2: W - m.r, y2: yy, stroke: "var(--line)", "stroke-width": 1 }, svg);
+        el("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, yv.toFixed(2));
+      }
+      for (let sec = 0; sec <= 60; sec += 10) {
+        const xx = m.l + (sec / 60) * (W - m.l - m.r);
+        el("text", { x: xx, y: H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, svg, sec + " с");
+      }
+      if (showLfo) {
+        const dLfo = lfoVals.map((v, k) => `${k ? "L" : "M"}${sx(k).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+        el("path", { d: dLfo, fill: "none", stroke: "var(--warm)", "stroke-width": 1.6, "stroke-dasharray": "5 4", opacity: 0.8 }, svg);
+      }
+      const dVk = vals.map((v, k) => `${k ? "L" : "M"}${sx(k).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+      el("path", { d: dVk, fill: "none", stroke: "var(--accent)", "stroke-width": 2.2 }, svg);
+    }
+    [uEl, terEl, seedEl, lfoEl].forEach((x) => x.addEventListener("input", render));
+    render();
+  })();
+
+  // ---------------------------------------------------------------- Strouhal Lock-in interactive chart
+  (function lockInLab() {
+    const dEl = document.getElementById("li-d"), f0El = document.getElementById("li-f0"),
+          uEl = document.getElementById("li-u"), svg = document.getElementById("li-svg");
+    if (!dEl || !svg) return;
+    function evalLock(U, d_mm, f0) {
+      const fst = 0.2 * U / (d_mm / 1000);
+      let gain = 0.14 * Math.min(1, U / 16), fout = fst, lockedHarm = 0;
+      for (let h = 1; h <= 3; h++) {
+        const fh = f0 * h;
+        const rel = Math.abs(fst - fh) / fh;
+        if (rel < 0.15) {
+          const bell = Math.cos((rel / 0.15) * (Math.PI / 2));
+          const boost = (h === 1 ? 0.82 : (h === 2 ? 0.68 : 0.52)) * bell * bell;
+          if (0.14 + boost > gain) {
+            gain = Math.min(1.0, 0.18 + boost);
+            fout = fh * 0.85 + fst * 0.15;
+            lockedHarm = h;
+          }
+        }
+      }
+      return { fst, fout, gain, lockedHarm };
+    }
+    function render() {
+      const d = Number(dEl.value), f0 = Number(f0El.value), U = Number(uEl.value);
+      document.getElementById("li-d-out").textContent = d + " мм";
+      document.getElementById("li-f0-out").textContent = f0 + " Гц";
+      document.getElementById("li-u-out").textContent = U.toFixed(2) + " м/с";
+      const cur = evalLock(U, d, f0);
+      document.getElementById("li-fst").textContent = cur.fst.toFixed(0) + " Гц";
+      document.getElementById("li-fout").textContent = cur.fout.toFixed(0) + " Гц";
+      document.getElementById("li-state").textContent = cur.lockedHarm ? `LOCK-IN (${cur.lockedHarm}-я гармоника)` : "слабый фон Струхаля";
+
+      const W = 900, H = 230, m = { l: 48, r: 16, t: 22, b: 32 };
+      const uMin = 2, uMax = 22;
+      const sx = (u) => m.l + ((u - uMin) / (uMax - uMin)) * (W - m.l - m.r);
+      const sy = (g) => H - m.b - g * (H - m.t - m.b);
+      svg.innerHTML = "";
+      for (let h = 1; h <= 3; h++) {
+        const uCenter = (f0 * h * (d / 1000)) / 0.2;
+        const u0 = uCenter * 0.85, u1 = uCenter * 1.15;
+        if (u1 > uMin && u0 < uMax) {
+          const x0 = sx(Math.max(uMin, u0)), x1 = sx(Math.min(uMax, u1));
+          el("rect", { x: x0, y: m.t, width: Math.max(2, x1 - x0), height: H - m.t - m.b, fill: "var(--accent-soft)", opacity: 0.7 }, svg);
+          if (uCenter >= uMin && uCenter <= uMax) {
+            el("text", { x: sx(uCenter), y: m.t - 6, "text-anchor": "middle", "font-size": 11, fill: "var(--accent)" }, svg, `${h}f₀ (${uCenter.toFixed(1)} м/с)`);
+          }
+        }
+      }
+      for (const yv of [0, 0.25, 0.5, 0.75, 1]) {
+        const yy = sy(yv);
+        el("line", { x1: m.l, y1: yy, x2: W - m.r, y2: yy, stroke: "var(--line)", "stroke-width": 1 }, svg);
+        el("text", { x: m.l - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: "var(--muted)" }, svg, Math.round(yv * 100) + "%");
+      }
+      for (let uu = 2; uu <= 22; uu += 2) {
+        el("text", { x: sx(uu), y: H - 8, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, svg, uu + " м/с");
+      }
+      const N = 240;
+      let pathD = "";
+      for (let i = 0; i < N; i++) {
+        const uu = uMin + (uMax - uMin) * (i / (N - 1));
+        const r = evalLock(uu, d, f0);
+        pathD += `${i ? "L" : "M"}${sx(uu).toFixed(1)},${sy(r.gain).toFixed(1)} `;
+      }
+      el("path", { d: pathD, fill: "none", stroke: "var(--warm)", "stroke-width": 2.4 }, svg);
+      el("line", { x1: sx(U), y1: m.t, x2: sx(U), y2: H - m.b, stroke: "var(--fg)", "stroke-dasharray": "3 3", "stroke-width": 1.2 }, svg);
+      el("circle", { cx: sx(U), cy: sy(cur.gain), r: 5.5, fill: "var(--warm)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    }
+    [dEl, f0El, uEl].forEach((x) => x.addEventListener("input", render));
+    render();
+  })();
+
+  // ---------------------------------------------------------------- 2D GPU Gust Front (MF_WindFront)
+  (function gpuFrontLab() {
+    const posEl = document.getElementById("gf-pos"), hwEl = document.getElementById("gf-hw"),
+          latEl = document.getElementById("gf-lat"), btn = document.getElementById("gf-play"),
+          svg = document.getElementById("gf-svg");
+    if (!posEl || !svg) return;
+    let animId = null;
+    function render() {
+      const pos = Number(posEl.value), hw = Number(hwEl.value), latOff = Number(latEl.value);
+      document.getElementById("gf-pos-out").textContent = pos.toFixed(0) + " м";
+      document.getElementById("gf-hw-out").textContent = hw.toFixed(0) + " м";
+      document.getElementById("gf-lat-out").textContent = (latOff >= 0 ? "+" : "") + latOff.toFixed(0) + " м";
+      const W = 900, H = 240, cols = 28, rows = 9;
+      svg.innerHTML = "";
+      el("rect", { x: 0, y: 0, width: W, height: H, rx: 10, fill: "var(--bg)" }, svg);
+      const wLead = 10, wTail = 30;
+      for (let r = 0; r < rows; r++) {
+        const wy = -40 + (r + 0.5) * (80 / rows);
+        const py = (r + 0.5) * (H / rows);
+        for (let c = 0; c < cols; c++) {
+          const wx = (c + 0.5) * (140 / cols);
+          const px = (c + 0.5) * (W / cols);
+          const D = wx - pos;
+          const w = D > 0 ? wLead : wTail;
+          const along = Math.exp(-Math.pow(D / w, 2));
+          const lat = Math.exp(-Math.pow((wy - latOff) / hw, 2));
+          const g = along * lat;
+          const len = 6 + g * 18;
+          const op = 0.22 + g * 0.78;
+          const col = g > 0.45 ? "var(--warm)" : (g > 0.15 ? "var(--accent)" : "var(--muted)");
+          el("line", { x1: px - len * 0.4, y1: py, x2: px + len * 0.6, y2: py - g * 5, stroke: col, "stroke-width": 1.4 + g * 2.2, "stroke-linecap": "round", opacity: op.toFixed(2) }, svg);
+          el("circle", { cx: px - len * 0.4, cy: py, r: 1.8, fill: col, opacity: (0.3 + g * 0.6).toFixed(2) }, svg);
+        }
+      }
+      const fx = (pos / 140) * W;
+      el("line", { x1: fx, y1: 6, x2: fx, y2: H - 6, stroke: "var(--warm)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.85 }, svg);
+      el("text", { x: Math.min(W - 80, fx + 8), y: 20, "font-size": 12, fill: "var(--warm)" }, svg, `Фронт (${pos.toFixed(0)} м)`);
+    }
+    btn.addEventListener("click", () => {
+      if (animId) { cancelAnimationFrame(animId); animId = null; }
+      posEl.value = 0;
+      const t0 = performance.now();
+      function step(now) {
+        const p = ((now - t0) / 1000) * 28;
+        if (p <= 140) {
+          posEl.value = p;
+          render();
+          animId = requestAnimationFrame(step);
+        } else {
+          posEl.value = 140; render(); animId = null;
+        }
+      }
+      animId = requestAnimationFrame(step);
+    });
+    [posEl, hwEl, latEl].forEach((x) => x.addEventListener("input", render));
+    render();
+  })();
+})();
+</script>
+
+</body>
+</html>

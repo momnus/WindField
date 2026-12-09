@@ -1,0 +1,44 @@
+{
+	"FileVersion": 3,
+	"Version": 4,
+	"VersionName": "2.2.0",
+	"EngineVersion": "5.5.0",
+	"FriendlyName": "Wind Field",
+	"Description": "Shared wind service for audio, visuals and gameplay: geometry-aware listener probe, 5-ray sky cone, coupled rooms, glass transmission, Strouhal 3-voice stereo chorus, travelling gust fronts, terrain relief and a MetaSound parameter interface (Wind.*).",
+	"Category": "Audio",
+	"CreatedBy": "Pavel Rybakov",
+	"CreatedByURL": "https://boosty.to/silentcorner",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "https://boosty.to/silentcorner",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "WindField",
+			"Type": "Runtime",
+			"LoadingPhase": "PreDefault"
+		},
+		{
+			"Name": "WindFieldEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "DataValidation",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "Metasound",
+			"Enabled": true
+		}
+	]
+}
