@@ -12,7 +12,10 @@ class USoundAttenuation;
 class UMaterialParameterCollection;
 class UNiagaraParameterCollection;
 
-/** Project Settings -> Plugins -> Wind Field. Every field is optional: empty means "off", never a crash. */
+/**
+ * Project Settings -> Plugins -> Wind Field. The asset fields default to the plugin's own assets, so the demo maps work in a
+ * clean project. Every field is optional: clear it to turn that part off, never a crash.
+ */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Wind Field"))
 class WINDFIELD_API UWindFieldSettings : public UDeveloperSettings
 {
@@ -21,9 +24,9 @@ class WINDFIELD_API UWindFieldSettings : public UDeveloperSettings
 public:
 	virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 
-	/** Data Table with rows of FWindProfileRow. Empty = built-in defaults. */
+	/** Data Table with rows of FWindProfileRow. Default: the plugin's DT_WindProfile (10 rows). Empty = built-in defaults. */
 	UPROPERTY(Config, EditAnywhere, Category = "Profile", meta = (RequiredAssetDataTags = "RowStructure=/Script/WindField.WindProfileRow"))
-	TSoftObjectPtr<UDataTable> ProfileTable;
+	TSoftObjectPtr<UDataTable> ProfileTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/WindField/Profiles/DT_WindProfile.DT_WindProfile")));
 
 	/** Row used at start. Switch at runtime with SetProfileRow or the console: wind.Profile <Row>. */
 	UPROPERTY(Config, EditAnywhere, Category = "Profile")
@@ -37,17 +40,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Profile", meta = (ClampMin = "0", ClampMax = "10"))
 	float ZoneBlendTime_s = 1.5f;
 
-	/** Sound of the moving gust layer. Should implement the Wind interface (uses Wind.FrontStrength). Empty = no 3D layer. */
+	/** Sound of the moving gust layer. Should implement the Wind interface (uses Wind.FrontStrength). Default: MS_Amb_GustFront. Empty = no 3D layer. */
 	UPROPERTY(Config, EditAnywhere, Category = "Fronts")
-	TSoftObjectPtr<USoundBase> FrontSound;
+	TSoftObjectPtr<USoundBase> FrontSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/WindField/MetaSounds/MS_Amb_GustFront.MS_Amb_GustFront")));
 
-	/** Attenuation for the gust layer. Use a Non-Spatialized Radius so the front is not a point flying through the head. */
+	/** Attenuation for the gust layer. Use a Non-Spatialized Radius so the front is not a point flying through the head. Default: ATT_GustFront. */
 	UPROPERTY(Config, EditAnywhere, Category = "Fronts")
-	TSoftObjectPtr<USoundAttenuation> FrontAttenuation;
+	TSoftObjectPtr<USoundAttenuation> FrontAttenuation = TSoftObjectPtr<USoundAttenuation>(FSoftObjectPath(TEXT("/WindField/Audio/ATT_GustFront.ATT_GustFront")));
 
-	/** Optional MPC for materials/VFX: vectors WindDirSpeed, WindFront, WindFrontShape. Empty = not published. */
+	/** MPC for materials/VFX: vectors WindDirSpeed, WindFront, WindFrontShape. Default: MPC_Wind. Empty = not published. */
 	UPROPERTY(Config, EditAnywhere, Category = "Visuals")
-	TSoftObjectPtr<UMaterialParameterCollection> ParameterCollection;
+	TSoftObjectPtr<UMaterialParameterCollection> ParameterCollection = TSoftObjectPtr<UMaterialParameterCollection>(FSoftObjectPath(TEXT("/WindField/Materials/MPC_Wind.MPC_Wind")));
 
 	/** Optional Niagara Parameter Collection for VFX: Vector4 WindDirSpeed, WindFront, WindFrontShape (same layout). */
 	UPROPERTY(Config, EditAnywhere, Category = "Visuals")

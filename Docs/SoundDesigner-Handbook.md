@@ -28,10 +28,10 @@ The plugin ships with a portable sample-based MetaSound template: **`/WindField/
 
 ## 2. Authoring Workflow (Tiers 0–3)
 
-- **Tier 0 (Geometry & Fronts):** Set `Profile Table` / `Profile Row` in *Project Settings → Plugins → Wind Field* and add **`Wind Listener`** to your wind `AmbientSound`.
+- **Tier 0 (Geometry & Fronts):** Pick a `Profile Row` in *Project Settings → Plugins → Wind Field* (`Profile Table` defaults to the plugin's `DT_WindProfile`) and add **`Wind Listener`** to your wind `AmbientSound`.
 - **Tier 1 (Singing Elements):** Open **`Tools → Wind Reactor Setup`**, scan *Current Scene* or *Whole Project*, batch-set `Diameter_mm`, `Axis`, `NaturalFrequency_Hz` (lock-in for power lines), `DiameterJitter` (for HISM/Foliage reeds), and `GlowParameter`.
 - **Tier 2 (Direction & Biomes):** Place a **`Wind Directional Source`** for shared direction with foliage, and **`Wind Zone`** boxes to switch profiles (`Forest`, `City`, `Ridge`, `Storm`) per region.
-- **Tier 3 (GPU Visuals):** Assign `/WindField/Materials/MPC_Wind` in settings and use **`MF_WindFront`** in foliage/cloth shaders.
+- **Tier 3 (GPU Visuals):** `/WindField/Materials/MPC_Wind` is the default `Parameter Collection`; use **`MF_WindFront`** in foliage/cloth shaders.
 
 ---
 
@@ -43,7 +43,7 @@ Open **`Tools → Wind Designer`** (live-edits while PIE is running!):
 - Tag non-Landscape ground static meshes with **`WindGround`** so rooftop height, subterranean detection (`bSubterranean`), and terrain relief (crests/hollows) work accurately. Add **`Wind Obstacle User Data`** (`Porosity = 0.35..0.55`) to slatted fences/hedges, or **`AcousticTransmission = 0.35`** (`Porosity = 0`) to closed glass windows so rooms breathe muffled low-frequency wind toward the glass.
 - For 3rd-person games, set `Wind Listener` → **`Probe Origin = CharacterPositionCameraRotation`** (probing room/shelter at the character's head while stereo-panning from camera rotation).
 - In `MS_Amb_Wind` / `MSP_WindGeometry` (v2.1), the 3-voice singing chorus is stereo-panned per voice (`EdgePan`, `Edge2Pan`, `Edge3Pan` → `EdgeSigL`/`EdgeSigR`), canopies/balconies use a 5-ray upward sky cone (`SkyConeAngle_deg`), adjacent windowed rooms bleed through doorways (`1-Bounce`, `SecondaryOpeningScale = 0.35`), and narrow canyons aligned with the wind apply longitudinal Venturi speed-up (`ChannelVenturiMax = 1.20`).
-- For 3D travelling gusts, assign **`Front Sound`** (`MS_Amb_GustFront`) and **`Front Attenuation`** (`ATT_GustFront` with Non-Spatialized Radius `800 → 200 cm`) in Project Settings.
+- 3D travelling gusts work out of the box: **`Front Sound`** (`MS_Amb_GustFront`) and **`Front Attenuation`** (`ATT_GustFront` with Non-Spatialized Radius `800 → 200 cm`) are the defaults in Project Settings. Replace them with your own or clear them to turn the layer off.
 
 ---
 

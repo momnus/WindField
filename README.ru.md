@@ -29,7 +29,7 @@
 | 0 | Включить плагин. Добавить **Wind Listener** на актор, который играет основу ветра. Добавить этому MetaSound интерфейс **Wind** и поставить патч **MSP_WindGeometry** (или собрать своё) | Основа слышит геометрию: укрытие, сквозняк, одна сторона. Фронты ведут `Wind.FrontGust` |
 | 1 | Разметить меши тросов, антенн и штырей: открыть **Tools → Wind Reactor Setup**, просканировать **Current Scene** или **Whole Project** и пакетно настроить диаметр, ось, резонанс, jitter и свечение (или вручную: Static Mesh → Asset User Data → **Wind Reactor User Data**, а также через `UWindFieldEditorLibrary::FindSceneReactorCandidates`, `FindReactorCandidates`, `SetMeshReactorData`) | Каждый экземпляр поёт своей нотой по Струхалю и звучит выше на фронте. С `GlowParameter` ещё и светится (MID у обычных мешей, per-instance custom data у ISM / HISM). Ставить акторы не нужно |
 | 2 | Отдать ветер игре: **AWindDirectionalSource** в уровне или **IWindProvider** на погоде + `SetProvider`. Для областей — акторы **Wind Zone** | Фронты идут по ветру листвы; в долине тише, на хребте штормит, биом переключает строку профиля |
-| 3 | Задать в настройках **Parameter Collection** (`MPC_Wind`) и/или **Niagara Parameter Collection**; в материалах — функция **MF_WindFront** (пример — **M_WindReactor**) | Порыв видно и слышно как одно событие. Считается на GPU попиксельно |
+| 3 | Оставить в настройках **Parameter Collection** (по умолчанию `MPC_Wind`) и/или задать **Niagara Parameter Collection**; в материалах — функция **MF_WindFront** (пример — **M_WindReactor**) | Порыв видно и слышно как одно событие. Считается на GPU попиксельно |
 
 ## Контракт: интерфейс `Wind` (v1.0, v1.1)
 
@@ -166,7 +166,7 @@ Iu = 0 оставляет старые равномерные розыгрыши
   - **Use this preset in the game** — записать пресет в настройки проекта;
   - **Hear it now (in Play)** — переключить на него запущенную игру;
   - **Save table** — сохранить `DT_WindProfile`.
-- **Сама таблица** `Content/Audio/Config/DT_WindProfile`. Те же ручки стоят в начале каждой строки, остальное свёрнуто в *Advanced*.
+- **Сама таблица** - та, что указана в `ProfileTable` (по умолчанию `/WindField/Profiles/DT_WindProfile` из плагина; перед правкой скопируйте её в свой проект). Те же ручки стоят в начале каждой строки, остальное свёрнуто в *Advanced*.
 - **Вживую.** Меняйте ручку во время Play — ветер меняется сразу, без перезапуска. В логе появится `Profile 'Default' reloaded from the table (live edit)`. Из консоли пресет переключается командой `wind.Profile Storm`.
 
 ### Пресеты
@@ -221,11 +221,11 @@ Iu = 0 оставляет старые равномерные розыгрыши
 
 ## Настройки (Project Settings → Plugins → Wind Field)
 
-| Настройка | Пусто / по умолчанию значит |
+| Настройка | По умолчанию / если пусто |
 |---|---|
-| `ProfileTable` + `ProfileRow` | встроенные значения `FWindProfileRow`. Шаблон CSV: `Config/DT_WindProfile.csv` в папке плагина |
-| `FrontSound` + `FrontAttenuation` | нет движущегося 3D-слоя. Нужен моно-MetaSound с интерфейсом Wind и attenuation с **Non-Spatialized Radius**, чтобы фронт не стал точкой, которая пролетает сквозь голову (в плагине — `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`) |
-| `ParameterCollection` | для материалов ничего не публикуется. В плагине есть `MPC_Wind` |
+| `ProfileTable` + `ProfileRow` | по умолчанию `/WindField/Profiles/DT_WindProfile`, строка `Default`. Без таблицы - встроенные значения `FWindProfileRow` для любого профиля, и зоны ветра ничего не меняют; на именованный профиль плагин один раз пишет предупреждение в лог. Шаблон CSV: `Config/DT_WindProfile.csv` в папке плагина |
+| `FrontSound` + `FrontAttenuation` | по умолчанию `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`. Если пусто - нет движущегося 3D-слоя. Свой вариант: моно-MetaSound с интерфейсом Wind и attenuation с **Non-Spatialized Radius**, чтобы фронт не стал точкой, которая пролетает сквозь голову |
+| `ParameterCollection` | по умолчанию `/WindField/Materials/MPC_Wind`. Если пусто - для материалов ничего не публикуется |
 | `NiagaraParameterCollection` | для VFX ничего не публикуется. Нужны параметры Vector4 `WindDirSpeed`, `WindFront`, `WindFrontShape`, `WindFrontLateral` и Scalar `WindGustEnvelope` |
 | `ProbeTraceChannel` | Visibility |
 | `TerrainTraceChannel` | Visibility. Земля = Landscape или тег `WindGround`; свой канал, который блокирует только земля, — одна трасса |
@@ -312,6 +312,7 @@ Iu = 0 оставляет старые равномерные розыгрыши
 | `/WindField/MetaSounds/MS_Amb_Wind_Sample` | готовый пресет `MS_WindBed_Sample` с лупом из плагина. Sound Class не назначен: поставь свой |
 | `Audio Debug Monitor` (актор, C++) | живые графики всех входов `Wind.*` и выходов графа `Dbg_*`, RMS/Peak, 24-полосный спектр L/R, запись основы в WAV (клавиша `M`) |
 | `Config/DT_WindProfile.csv` | шаблон таблицы профилей (10 строк: `Default`, `Calm`, `Coast`, `Desert`, `Forest`, `Town`, `City`, `Ridge`, `Storm`, `Capture`); импортируется как Data Table типа `WindProfileRow` |
+| `/WindField/Profiles/DT_WindProfile` | те же 10 профилей готовой Data Table; это `ProfileTable` по умолчанию |
 | `/WindField/Demo/` | 7 демо-карт (`Maps/`), меши, материалы, луп листвы и VFX листьев для них, машина витрины (`WindShowcaseVehicle`, C++) |
 
 ## Демо-карты
@@ -328,7 +329,7 @@ Iu = 0 оставляет старые равномерные розыгрыши
 | `L_Wind_ComplexBuilding` | 4-этажное здание: зал с окнами, смежные комнаты, закрытое стекло, балкон, световой люк, подвал |
 | `L_Wind_GameplayShowcase` | геймплейные кейсы: листва со звуковым драйвером, открытое и закрытое окно, смена погоды, переулок Вентури, машина со стёклами и крышей, листья Niagara |
 
-В демо свои простые материалы (`/WindField/Demo/Materials`), Starter Content не нужен.
+В демо свои простые материалы (`/WindField/Demo/Materials`), Starter Content не нужен. Зоны ветра на картах переключают строки `DT_WindProfile` по умолчанию (`Storm`, `City`, `Calm`, `Capture`), 3D-слой порывов и `MPC_Wind` включены по умолчанию: если в вашем проекте настройки Wind Field указывают на другие ассеты, демо возьмёт ваши.
 
 ## Чего плагин не делает
 

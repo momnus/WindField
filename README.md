@@ -40,7 +40,7 @@ so it fits whatever the project already has:
 | 0 | Enable the plugin. Add **Wind Listener** to the actor that plays your wind bed. Add the **Wind** interface to that MetaSound and drop in **MSP_WindGeometry** (or wire your own) | The bed hears geometry: sheltered, draughty, one-sided. Fronts drive `Wind.FrontGust` |
 | 1 | Mark cable, antenna and rod meshes: open **Tools → Wind Reactor Setup** to scan the **Current Scene** or **Whole Project** and batch-configure diameter, axis, resonance, instance jitter and glow (or edit Static Mesh → Asset User Data → **Wind Reactor User Data** / call `UWindFieldEditorLibrary::FindSceneReactorCandidates`, `FindReactorCandidates`, `SetMeshReactorData`) | Every instance sings at its own Strouhal note and rises on a front. With `GlowParameter` it also glows (a MID for plain meshes, per-instance custom data for ISM / HISM). No actors to place |
 | 2 | Let the game own the wind: an **AWindDirectionalSource** in the level, or **IWindProvider** on your weather + `SetProvider`. Place **Wind Zone** actors for areas | Fronts follow the foliage's wind; a valley is calmer, a ridge is stormier, a biome switches its profile row |
-| 3 | Set **Parameter Collection** (`MPC_Wind`) and/or **Niagara Parameter Collection** in the settings; use **MF_WindFront** in materials (example: **M_WindReactor**) | The gust is seen and heard as one event, computed on the GPU per pixel |
+| 3 | Keep **Parameter Collection** (`MPC_Wind` by default) and/or set a **Niagara Parameter Collection** in the settings; use **MF_WindFront** in materials (example: **M_WindReactor**) | The gust is seen and heard as one event, computed on the GPU per pixel |
 
 ## Contract: the `Wind` interface (v1.0, v1.1)
 
@@ -241,7 +241,7 @@ You do not need the physics above to tune the wind. Pick a preset, turn a few kn
   - **Use this preset in the game** writes it to the project settings;
   - **Hear it now (in Play)** switches the running game to it;
   - **Save table** saves `DT_WindProfile`.
-- **The table itself**: `Content/Audio/Config/DT_WindProfile`. The same knobs are at the top of each row; everything else is folded under *Advanced*.
+- **The table itself**: the one set in `ProfileTable` (by default the plugin's `/WindField/Profiles/DT_WindProfile`; duplicate it into your project before editing it). The same knobs are at the top of each row; everything else is folded under *Advanced*.
 - **Live**: change a knob while Play is running and the wind changes at once, with no restart. The log prints `Profile 'Default' reloaded from the table (live edit)`. To switch presets from the console, type `wind.Profile Storm`.
 
 ### Presets
@@ -296,11 +296,11 @@ The *Mode* switch at the top of a row:
 
 ## Settings (Project Settings → Plugins → Wind Field)
 
-| Setting | Empty / default means |
+| Setting | Default / empty means |
 |---|---|
-| `ProfileTable` + `ProfileRow` | built-in defaults (`FWindProfileRow`). CSV template: `Config/DT_WindProfile.csv` in the plugin folder |
-| `FrontSound` + `FrontAttenuation` | no moving 3D layer. Use a mono MetaSound with the Wind interface and an attenuation with **Non-Spatialized Radius**, so the front never becomes a point flying through the head (shipped with the plugin: `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`) |
-| `ParameterCollection` | nothing is published for materials. The plugin ships `MPC_Wind` |
+| `ProfileTable` + `ProfileRow` | default: `/WindField/Profiles/DT_WindProfile`, row `Default`. Empty table: built-in defaults (`FWindProfileRow`) for every profile, so Wind Zones change nothing; a named profile then logs a warning once. CSV template: `Config/DT_WindProfile.csv` in the plugin folder |
+| `FrontSound` + `FrontAttenuation` | default: `/WindField/MetaSounds/MS_Amb_GustFront` + `/WindField/Audio/ATT_GustFront`. Empty: no moving 3D layer. Your own: a mono MetaSound with the Wind interface and an attenuation with **Non-Spatialized Radius**, so the front never becomes a point flying through the head |
+| `ParameterCollection` | default: `/WindField/Materials/MPC_Wind`. Empty: nothing is published for materials |
 | `NiagaraParameterCollection` | nothing is published for VFX. Needs Vector4 parameters `WindDirSpeed`, `WindFront`, `WindFrontShape`, `WindFrontLateral` and Scalar `WindGustEnvelope` |
 | `ProbeTraceChannel` | Visibility |
 | `TerrainTraceChannel` | Visibility. Ground = Landscape or the `WindGround` tag; a custom channel only the ground blocks costs one trace |
@@ -411,6 +411,7 @@ Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the
 | `/WindField/MetaSounds/MS_Amb_Wind_Sample` | ready preset of `MS_WindBed_Sample` with the bundled loop. No Sound Class assigned: set your own |
 | `Audio Debug Monitor` (actor, C++) | live graphs of every `Wind.*` input and the graph's `Dbg_*` outputs, RMS/Peak, 24-band L/R spectrum, WAV capture of the bed (`M` toggles) |
 | `Config/DT_WindProfile.csv` | profile table template (10 rows: `Default`, `Calm`, `Coast`, `Desert`, `Forest`, `Town`, `City`, `Ridge`, `Storm`, `Capture`); import it as a Data Table of `WindProfileRow` |
+| `/WindField/Profiles/DT_WindProfile` | the same 10 profiles as a ready Data Table; the default `ProfileTable` |
 | `/WindField/Demo/` | 7 demo maps (`Maps/`), the meshes, materials, foliage loop and leaf VFX they use, and the showcase car (`WindShowcaseVehicle`, C++) |
 
 ## Demo maps
@@ -427,7 +428,7 @@ Open any map in `/WindField/Demo/Maps` and press Play. The maps set no GameMode 
 | `L_Wind_ComplexBuilding` | 4-storey building: multi-window hall, coupled rooms, closed glass, balcony, skylight, basement |
 | `L_Wind_GameplayShowcase` | gameplay cases: foliage with an audio driver, open vs closed window, weather blend, Venturi alley, car with windows and roof, Niagara leaves |
 
-The demo uses its own simple materials (`/WindField/Demo/Materials`), no Starter Content.
+The demo uses its own simple materials (`/WindField/Demo/Materials`), no Starter Content. Its Wind Zones switch rows of the default `DT_WindProfile` (`Storm`, `City`, `Calm`, `Capture`), and the 3D gust layer and `MPC_Wind` are on by default: if your project points the Wind Field settings elsewhere, the demo uses yours.
 
 ## What it does not do
 

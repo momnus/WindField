@@ -277,6 +277,17 @@ bool UWindFieldSubsystem::LoadProfile(FName Row, bool bKeepSeed)
 	{
 		UE_LOG(LogWindField, Warning, TEXT("Profile table %s did not load: using built-in defaults"), *Settings->ProfileTable.ToString());
 	}
+	else if (!Row.IsNone() && Row != Settings->ProfileRow)
+	{
+		// No table at all: Wind Zones, SetProfileRow and wind.Profile would all silently get the same built-in values.
+		static TSet<FName> WarnedRows;
+		bool bAlreadyWarned = false;
+		WarnedRows.Add(Row, &bAlreadyWarned);
+		if (!bAlreadyWarned)
+		{
+			UE_LOG(LogWindField, Warning, TEXT("Profile '%s' requested, but Project Settings -> Plugins -> Wind Field -> Profile Table is empty: using built-in defaults"), *Row.ToString());
+		}
+	}
 
 	if (!bFound)
 	{

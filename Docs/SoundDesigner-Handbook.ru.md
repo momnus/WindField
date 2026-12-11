@@ -89,7 +89,7 @@
 ### Уровень 0 — База (геометрия + фронты, 5 мин)
 1. Скопируйте папку `Plugins/WindField` (без `Binaries` и `Intermediate`) в ваш C++-проект UE 5.5 и соберите его.
 2. **Project Settings → Plugins → Wind Field**:
-   - `Profile Table` = ваш `DT_WindProfile` (шаблон: `Config/DT_WindProfile.csv` в папке плагина);
+   - `Profile Table` - по умолчанию `/WindField/Profiles/DT_WindProfile` из плагина; свою таблицу сделайте копией или импортом шаблона `Config/DT_WindProfile.csv`;
    - `Profile Row` = `Default`;
    - `Default Intensity` = `0.6`.
 3. Поставьте на уровень `AmbientSound` с `MS_Amb_Wind_Sample` (или `MS_Amb_Wind`) и добавьте компонент **`Wind Listener`**.
@@ -103,7 +103,7 @@
 - Для локальных областей (лес, долина, горный хребет, штормовая арена) поставьте акторы **`Wind Zone`**, растяните Box и задайте `ProfileRow` и/или `Override Intensity`.
 
 ### Уровень 3 — Единый визуал порывов (материалы и VFX, опционально)
-- В **Project Settings → Plugins → Wind Field** укажите `Parameter Collection` = `/WindField/Materials/MPC_Wind` (и при желании свою `Niagara Parameter Collection`).
+- В **Project Settings → Plugins → Wind Field** `Parameter Collection` по умолчанию = `/WindField/Materials/MPC_Wind` (при желании добавьте свою `Niagara Parameter Collection`).
 - В материале травы/листвы/ткани вызовите ноду **`MF_WindFront`** (`/WindField/Materials/MF_WindFront`) — получите `Gust` (волна фронта конечной ширины), `GustEnvelope`, `Direction`, `Speed` и `Intensity` попиксельно на GPU.
 
 ---
@@ -159,7 +159,7 @@
 ## 8. 3D-слой проходящего порыва (`MS_Amb_GustFront`)
 
 Чтобы порыв физически «накатывал» с наветренной стороны и уходил за спину:
-1. В **Project Settings → Plugins → Wind Field** укажите:
+1. В **Project Settings → Plugins → Wind Field** по умолчанию уже стоят значения ниже; замените их своими или очистите, чтобы выключить слой:
    - **`Front Sound`** = `/WindField/MetaSounds/MS_Amb_GustFront` (или ваш моно-MetaSound с интерфейсом `Wind`, читающий `Wind.FrontStrength`);
    - **`Front Attenuation`** = `/WindField/Audio/ATT_GustFront` (обязательно включите **Non-Spatialized Radius** `800 → 200 см`, иначе порыв будет ощущаться узкой точкой, пролетающей сквозь голову).
 2. Ставить актор в уровень не нужно — `UWindFieldSubsystem` сам создаёт, двигает и гасит 3D-слой на каждом фронте.
