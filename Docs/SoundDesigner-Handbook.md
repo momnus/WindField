@@ -32,6 +32,8 @@ The plugin ships with a portable sample-based MetaSound template: **`/WindField/
 - **Tier 1 (Singing Elements):** Open **`Tools → Wind Reactor Setup`**, scan *Current Scene* or *Whole Project*, batch-set `Diameter_mm`, `Axis`, `NaturalFrequency_Hz` (lock-in for power lines), `DiameterJitter` (for HISM/Foliage reeds), and `GlowParameter`.
 - **Tier 2 (Direction & Biomes):** Place a **`Wind Directional Source`** for shared direction with foliage, and **`Wind Zone`** boxes to switch profiles (`Forest`, `City`, `Ridge`, `Storm`) per region.
 - **Tier 3 (GPU Visuals):** `/WindField/Materials/MPC_Wind` is the default `Parameter Collection`; use **`MF_WindFront`** in foliage/cloth shaders.
+- **Foliage rustle:** add **`Wind Audio Driver`** to an actor with an `AudioComponent` and set `FloatParameterName = WindDrive`. The demo's `/WindField/Demo/Audio/MS_WindFoliage` changes density, brightness (cutoff 2.2 → 11 kHz) and flutter rate (3 → 12 Hz, the same rate as the leaves of `M_WindFoliage`) with the wind; keep the driver's volume range narrow (`0.7..1.0`). Put your own loop into the `FoliageLoop` input.
+- **Flying leaves:** **`Wind Niagara Driver`** on an actor with Niagara writes `User.WindVelocity` (cm/s), `WindDrive`, `WindGust`, `WindExposure`, `WindTurbulence` and `WindSpawnRate`; link them in your system (example: `/WindField/Demo/VFX/NS_WindLeaves`). Their sample-free rustle is `MS_WindLeavesSwirl`, driven by `Wind Audio Driver`.
 
 ---
 

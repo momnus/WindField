@@ -175,6 +175,8 @@
   - `SetSeed(1234)` — детерминированный повтор одинаковых порывов для дублей;
   - `SampleWind(Location)` — получить вектор, скорость и силу фронта в любой точке (для листвы, частиц, ткани, геймплея).
 - **Своя система погоды:** реализуйте интерфейс **`IWindProvider`** (`GetWind`) и вызовите `SetProvider(WeatherManager)`.
+- **Шелест листвы и звуки рядом с ветром:** повесьте на актор с `AudioComponent` компонент **`Wind Audio Driver`** и задайте `FloatParameterName = WindDrive`. Готовый пример - `/WindField/Demo/Audio/MS_WindFoliage`: с ветром меняются густота шороха, яркость (срез 2,2 → 11 кГц) и частота дрожи (3 → 12 Гц, как у листьев в `M_WindFoliage`). Громкость на драйвере держите в узком диапазоне (`0.7..1.0`), остальное делает граф. Свой луп - во вход `FoliageLoop`.
+- **Летящие листья:** `Wind Niagara Driver` на акторе с Niagara пишет в систему `User.WindVelocity`, `WindDrive`, `WindSpawnRate` и другие параметры (см. [Примеры интеграции](Gameplay-Examples.ru.md#листья-и-частицы-niagara-uwindniagaradrivercomponent)). Их процедурный шорох без сэмплов - `MS_WindLeavesSwirl`, его ведёт тот же `Wind Audio Driver`.
 
 ---
 

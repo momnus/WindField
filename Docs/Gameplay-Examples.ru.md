@@ -1,4 +1,4 @@
-# WindField v2.2 — Примеры интеграции: геймплей, транспорт, TPS, вторичные звуки и микс
+# WindField v2.4 — Примеры интеграции: геймплей, транспорт, TPS, вторичные звуки и микс
 
 [README плагина](../README.ru.md) · [Интерактивное объяснение](WindField-Explained.html) · [Акустический харнес](Acoustic-Harness.ru.md)
 
@@ -30,6 +30,37 @@ Driver->MaxVolume = 1.0f;
 Driver->GustBoost = 0.45f;
 Driver->bCheckShelter = true;
 Driver->RegisterComponent();
+```
+
+### Вариант C — готовый шелест из демо (`MS_WindFoliage`)
+`/WindField/Demo/Audio/MS_WindFoliage` - MetaSound, который меняет с ветром не только громкость, но и тембр. Вход `WindDrive` (0..1) подаёт драйвер, если `FloatParameterName = "WindDrive"`.
+- Два проигрывателя одного лупа (`FoliageLoop`) со случайным стартом, второй ниже на 2 полутона и громче с ветром: шорох густеет.
+- Низ-середина добавлены обратно (луп в основном шипит), срез фильтра идёт от 2,2 кГц в штиль до 11 кГц в порыв.
+- Амплитудная дрожь с частотой 3 + 9·`WindDrive` Гц - та же формула, что дрожь листьев в `M_WindFoliage`, поэтому шорох и картинка совпадают.
+- Уровень от -18 дБ в штиль до 0 дБ в порыв, плюс ручка `Gain_dB`. На драйвере громкость - узкий диапазон (`MinVolume = 0.7`, `MaxVolume = 1.0`), основную работу делает граф.
+
+Свой луп листвы - в инпут `FoliageLoop` пресета или копии ассета.
+
+### Листья и частицы Niagara (`UWindNiagaraDriverComponent`)
+Пара к аудиодрайверу для VFX. Компонент на акторе с `NiagaraComponent` берёт ветер в точке эмиттера с учётом укрытия и 20 раз в секунду пишет пользовательские параметры системы:
+
+| Параметр | Тип | Что значит |
+|---|---|---|
+| `User.WindVelocity` | Vector | ветер в см/с; за стеной ослаблен до 20 %, в порыв растёт на `GustBoost` |
+| `User.WindDrive` | Float | 0..1, тот же расчёт, что у `UWindAudioDriverComponent` |
+| `User.WindGust` | Float | 0..1, фронт порыва в точке |
+| `User.WindExposure` | Float | 0 (за стеной) .. 1 (на ветру) |
+| `User.WindTurbulence` | Float | `TurbulenceMin..Max` от `WindDrive` - сила curl noise |
+| `User.WindSpawnRate` | Float | `MinSpawnRate..MaxSpawnRate`: в штиль листья почти не летят, в порыв срываются пачкой |
+
+В своей системе: заведите эти User-параметры и свяжите `WindForce → Wind Speed` с `User.WindVelocity`, `SpawnRate` с `User.WindSpawnRate`, силу турбулентности с `User.WindTurbulence`. Пример - `/WindField/Demo/VFX/NS_WindLeaves` (эмиттер из шаблона `BlowingParticles`: гравитация, `WindForce`, аэродинамическое сопротивление, `CurlNoiseForce`, коллизия). Время жизни и размер листа вынесены в `User.LeafLifetimeMin/Max` и `User.LeafSizeMin/Max`.
+
+Звук летящих листьев - `/WindField/Demo/Audio/MS_WindLeavesSwirl`: процедурный, без сэмплов. Розовый шум и короткие щелчки-«шуршания», их густота и уровень растут с `WindDrive`. На демо-карте его ведёт `UWindAudioDriverComponent` на том же акторе.
+
+```cpp
+UWindNiagaraDriverComponent* Leaves = NewObject<UWindNiagaraDriverComponent>(LeavesActor);
+Leaves->MaxSpawnRate = 70.f;   // шторм
+Leaves->RegisterComponent();    // TargetNiagara найдётся сам
 ```
 
 ---
@@ -214,11 +245,11 @@ void AMyVehicle::OnDriverExited(APawn* Driver)
 
 | Клавиша | Зона | Что демонстрирует |
 |---|---|---|
-| **`1`** | `1_Foliage_AudioDriver` | 3D-кусты с материалом `M_WindFoliage` (WPO-раскачка и трепет листьев от `MF_WindFront`) + `UWindAudioDriverComponent` (`SW_WindFoliage_Loop`): открытый куст vs куст за бетонной стеной |
+| **`1`** | `1_Foliage_AudioDriver` | Кусты `SM_WindBush` с `M_WindFoliage` (наклон, раскачка веток и дрожь листьев от `MF_WindFront`) + `UWindAudioDriverComponent` с `MS_WindFoliage`: открытый куст vs куст за бетонной стеной |
 | **`2`** | `2a_Open_Window_Room` | Комната с открытым наветренным окном |
 | **`3`** | `2b_Closed_Glass_Room` | Такая же комната с закрытым стеклом (`AcousticTransmission = 0.35`, `Porosity = 0.0` — глухой направленный ветер без щелевого свиста) |
 | **`4`** | `3_Calm_Zone` | `AWindZone` с профилем `Calm` — пройди на юг в `4_Storm_Zone` и послушай плавный кроссфейд `1.5 с` |
 | **`5`** | `4_Storm_Zone` | `AWindZone` с профилем `Storm` (`Intensity = 0.90`) + Niagara-эмиттер бури + принудительный порыв по `T` |
 | **`6`** | `5_Venturi_Alley_Stereo` | Узкий продольный переулок (эффект Вентури `×1.20`) с реакторами `SM_WindRod` для проверки TPS и стерео-хора |
 | **`7`** | `7_Vehicle_Cabin` | Интерактивная машина `AWindShowcaseVehicle` на 150-метровой трассе: **`E`** сесть/выйти, **`WASD` + `Space`** разгон до 120 км/ч, **`U`** опустить/поднять стёкла (`MovementAirflowScale` `0.0 → 0.55`), **`O`** открыть/закрыть крышу-кабриолет (`1.0`). Лобовое и боковые стёкла имеют `WindObstacleUserData` (`AcousticTransmission = 0.35`). |
-| **`8`** | `8_Niagara_WindVFX` | Кейс Niagara VFX: `NiagaraActor` с `/WindField/Demo/VFX/NS_WindLeaves` — открытый эмиттер vs укрытый за бетонной стеной + эмиттер в `Storm`-зоне. |
+| **`8`** | `8_Niagara_WindVFX` | Кейс Niagara VFX: `NiagaraActor` с `/WindField/Demo/VFX/NS_WindLeaves` и `UWindNiagaraDriverComponent` — листья летят по ветру, за бетонной стеной почти не летят, в `Storm`-зоне срываются пачкой. Шорох `MS_WindLeavesSwirl` на каждом эмиттере. |
