@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
 #include "WindAudioDriverComponent.h"
+#include "WindFieldSubsystem.h"
 #include "WindFieldTypes.h"
 #include "WindNiagaraDriverComponent.h"
 
@@ -69,6 +71,30 @@ bool FWindFieldNiagaraDriverDefaultsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Drive parameter name"), D->DriveParameter, FName(TEXT("WindDrive")));
 	TestEqual(TEXT("Spawn rate parameter name"), D->SpawnRateParameter, FName(TEXT("WindSpawnRate")));
 	TestTrue(TEXT("Max spawn rate above min"), D->MaxSpawnRate > D->MinSpawnRate);
+	return true;
+}
+
+// Two Wind Listeners in one world: only the first drives the shared state, and the second leaving does not reset it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldPrimaryListenerTest, "WindField.V24.PrimaryListener",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWindFieldPrimaryListenerTest::RunTest(const FString& Parameters)
+{
+	UWindFieldSubsystem* Wind = NewObject<UWindFieldSubsystem>(GetTransientPackage());
+	const UObject* First = NewObject<UWindAudioDriverComponent>(GetTransientPackage());
+	const UObject* Second = NewObject<UWindAudioDriverComponent>(GetTransientPackage());
+
+	TestFalse(TEXT("Null never becomes primary"), Wind->ClaimPrimaryListener(nullptr));
+	TestTrue(TEXT("First listener becomes primary"), Wind->ClaimPrimaryListener(First));
+	TestFalse(TEXT("Second listener does not take over"), Wind->ClaimPrimaryListener(Second));
+	TestTrue(TEXT("First listener stays primary"), Wind->ClaimPrimaryListener(First));
+
+	Wind->ReleasePrimaryListener(Second);
+	TestTrue(TEXT("Second listener leaving keeps the first primary"), Wind->IsPrimaryListener(First));
+
+	Wind->ReleasePrimaryListener(First);
+	TestFalse(TEXT("Released listener is not primary"), Wind->IsPrimaryListener(First));
+	TestTrue(TEXT("Second listener takes over after the first leaves"), Wind->ClaimPrimaryListener(Second));
 	return true;
 }
 

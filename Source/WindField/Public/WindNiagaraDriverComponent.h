@@ -131,6 +131,10 @@ protected:
 
 private:
 	void Push() const;
+	/** One-time check of the target's Niagara System: warns about parameter names it does not expose as User parameters. */
+	void CheckParameters();
 
 	float Accumulator = 0.f;
+	bool bWarnedNoTarget = false;
+	bool bParametersChecked = false;
 };

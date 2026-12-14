@@ -72,5 +72,10 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** One-time check of the target's MetaSound: warns if FloatParameterName is not one of its inputs. */
+	void CheckParameter();
+
 	float Accumulator = 0.f;
+	bool bWarnedNoTarget = false;
+	bool bParameterChecked = false;
 };

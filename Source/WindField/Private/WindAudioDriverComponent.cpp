@@ -2,6 +2,8 @@
 
 #include "Components/AudioComponent.h"
 #include "GameFramework/Actor.h"
+#include "MetasoundSource.h"
+#include "WindFieldLog.h"
 #include "WindFieldSubsystem.h"
 
 UWindAudioDriverComponent::UWindAudioDriverComponent()
@@ -40,7 +42,18 @@ void UWindAudioDriverComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 
 	if (!IsValid(TargetAudio) || !IsValid(GetOwner()))
 	{
+		if (!bWarnedNoTarget)
+		{
+			UE_LOG(LogWindField, Warning, TEXT("WindAudioDriver on %s: no Audio Component to drive (none set and none on the actor), idle until Target Audio is set"),
+				*GetNameSafe(GetOwner()));
+			bWarnedNoTarget = true;
+		}
 		return;
+	}
+	bWarnedNoTarget = false;
+	if (!bParameterChecked)
+	{
+		CheckParameter();
 	}
 	const UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
 	if (!Wind)
@@ -73,5 +86,21 @@ void UWindAudioDriverComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	if (!FloatParameterName.IsNone())
 	{
 		TargetAudio->SetFloatParameter(FloatParameterName, CurrentDrive);
+	}
+}
+
+void UWindAudioDriverComponent::CheckParameter()
+{
+	bParameterChecked = true;
+	if (FloatParameterName.IsNone())
+	{
+		return;
+	}
+	// Only a MetaSound tells its inputs; other sound types are not checked.
+	const UMetaSoundSource* MetaSound = Cast<UMetaSoundSource>(TargetAudio ? TargetAudio->GetSound() : nullptr);
+	if (MetaSound && !MetaSound->IsParameterValid(FAudioParameter(FloatParameterName, 0.f)))
+	{
+		UE_LOG(LogWindField, Warning, TEXT("WindAudioDriver on %s: MetaSound %s has no float input %s, the drive is not sent. Fix the name or clear the field."),
+			*GetNameSafe(GetOwner()), *GetNameSafe(MetaSound), *FloatParameterName.ToString());
 	}
 }

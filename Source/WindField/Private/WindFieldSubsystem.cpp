@@ -230,6 +230,19 @@ void UWindFieldSubsystem::LoadSettingsAssets()
 	{
 		UE_LOG(LogWindField, Warning, TEXT("FrontSound %s did not load: gust fronts run without the 3D layer"), *Settings->FrontSound.ToString());
 	}
+	// A path that is set but does not load (renamed plugin, moved asset) must not fail silently. An empty path is a choice.
+	if (!Settings->FrontAttenuation.IsNull() && !FrontAttenuation)
+	{
+		UE_LOG(LogWindField, Warning, TEXT("FrontAttenuation %s did not load: the 3D gust layer plays without attenuation"), *Settings->FrontAttenuation.ToString());
+	}
+	if (!Settings->ParameterCollection.IsNull() && !ParameterCollection)
+	{
+		UE_LOG(LogWindField, Warning, TEXT("ParameterCollection %s did not load: materials get no wind (MPC_Wind is not updated)"), *Settings->ParameterCollection.ToString());
+	}
+	if (!Settings->NiagaraParameterCollection.IsNull() && !NiagaraCollection)
+	{
+		UE_LOG(LogWindField, Warning, TEXT("NiagaraParameterCollection %s did not load: Niagara systems get no wind"), *Settings->NiagaraParameterCollection.ToString());
+	}
 	if (FrontSound && !WindFieldInterface::IsImplementedBy(FrontSound))
 	{
 		UE_LOG(LogWindField, Warning, TEXT("FrontSound %s does not implement the Wind interface: Wind.FrontStrength will not reach it"), *FrontSound->GetName());
@@ -412,6 +425,27 @@ void UWindFieldSubsystem::SetListenerExposure(float Exposure, bool bInRoom)
 		bListenerInRoom = bInRoom;
 		bListenerSheltered = bNowSheltered;
 		OnShelterStateChanged.Broadcast(bInRoom, ListenerExposure);
+	}
+}
+
+bool UWindFieldSubsystem::ClaimPrimaryListener(const UObject* Listener)
+{
+	if (!Listener)
+	{
+		return false;
+	}
+	if (!PrimaryListener.IsValid())
+	{
+		PrimaryListener = Listener;
+	}
+	return PrimaryListener.Get() == Listener;
+}
+
+void UWindFieldSubsystem::ReleasePrimaryListener(const UObject* Listener)
+{
+	if (Listener && PrimaryListener.Get() == Listener)
+	{
+		PrimaryListener.Reset();
 	}
 }
 

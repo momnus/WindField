@@ -2,7 +2,9 @@
 
 #include "GameFramework/Actor.h"
 #include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "WindAudioDriverComponent.h"
+#include "WindFieldLog.h"
 #include "WindFieldSubsystem.h"
 
 UWindNiagaraDriverComponent::UWindNiagaraDriverComponent()
@@ -55,7 +57,18 @@ void UWindNiagaraDriverComponent::TickComponent(float DeltaTime, ELevelTick Tick
 
 	if (!IsValid(TargetNiagara) || !IsValid(GetOwner()))
 	{
+		if (!bWarnedNoTarget)
+		{
+			UE_LOG(LogWindField, Warning, TEXT("WindNiagaraDriver on %s: no Niagara Component to drive (none set and none on the actor), idle until Target Niagara is set"),
+				*GetNameSafe(GetOwner()));
+			bWarnedNoTarget = true;
+		}
 		return;
+	}
+	bWarnedNoTarget = false;
+	if (!bParametersChecked)
+	{
+		CheckParameters();
 	}
 	const UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
 	if (!Wind)
@@ -83,6 +96,41 @@ void UWindNiagaraDriverComponent::TickComponent(float DeltaTime, ELevelTick Tick
 		Current.SpawnRate = FMath::FInterpTo(Current.SpawnRate, Target.SpawnRate, Step, Speed);
 	}
 	Push();
+}
+
+void UWindNiagaraDriverComponent::CheckParameters()
+{
+	bParametersChecked = true;
+	const UNiagaraSystem* System = TargetNiagara ? TargetNiagara->GetAsset() : nullptr;
+	if (!System)
+	{
+		UE_LOG(LogWindField, Warning, TEXT("WindNiagaraDriver on %s: %s has no Niagara System asset"), *GetNameSafe(GetOwner()), *GetNameSafe(TargetNiagara));
+		return;
+	}
+	const TArrayView<const FNiagaraVariableWithOffset> Exposed = System->GetExposedParameters().ReadParameterVariables();
+	FString Missing;
+	for (const FName Name : { VelocityParameter, DriveParameter, GustParameter, ExposureParameter, TurbulenceParameter, SpawnRateParameter })
+	{
+		if (Name.IsNone())
+		{
+			continue;
+		}
+		const FName UserName(*(TEXT("User.") + Name.ToString()));
+		const bool bFound = Exposed.ContainsByPredicate([Name, UserName](const FNiagaraVariableWithOffset& V)
+		{
+			return V.GetName() == Name || V.GetName() == UserName;
+		});
+		if (!bFound)
+		{
+			Missing += (Missing.IsEmpty() ? TEXT("") : TEXT(", ")) + Name.ToString();
+		}
+	}
+	if (!Missing.IsEmpty())
+	{
+		UE_LOG(LogWindField, Warning,
+			TEXT("WindNiagaraDriver on %s: Niagara System %s has no User parameter %s, these values are not sent. Fix the name or clear the field."),
+			*GetNameSafe(GetOwner()), *GetNameSafe(System), *Missing);
+	}
 }
 
 void UWindNiagaraDriverComponent::Push() const

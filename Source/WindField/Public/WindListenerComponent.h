@@ -640,6 +640,8 @@ private:
 	float TerrainAccumulator = 0.f;
 	float RoomRefineAccumulator = 0.f;
 	bool bTargetsChecked = false;
+	/** This listener drives the shared wind state (see UWindFieldSubsystem::ClaimPrimaryListener). */
+	bool bPrimaryListener = false;
 	bool bTerrainMeasuredOnce = false;
 	bool bRoomRefinedOnce = false;
 	FVector TerrainCenterPoint = FVector::ZeroVector;

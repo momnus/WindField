@@ -342,6 +342,17 @@ public:
 	/** Listener exposure & room state, used to cover the 3D gust layer indoors, publish MPC_Wind.W, and fire OnShelterStateChanged. */
 	void SetListenerExposure(float Exposure, bool bInRoom = false);
 
+	/**
+	 * One Wind Listener drives the shared listener state (view, exposure, singing reactors). Another listener in the same
+	 * world only sends Wind.* to its own audio. Returns true if Listener is, or has just become, that primary listener.
+	 */
+	bool ClaimPrimaryListener(const UObject* Listener);
+
+	/** Frees the primary slot if Listener holds it, so the next listener can take over. */
+	void ReleasePrimaryListener(const UObject* Listener);
+
+	bool IsPrimaryListener(const UObject* Listener) const { return Listener && PrimaryListener.Get() == Listener; }
+
 	/** The point the wind is heard from: set by the Wind Listener (its ProbeOrigin), else the local audio listener. */
 	bool GetListenerView(FVector& OutLocation, FRotator& OutRotation) const;
 
@@ -469,6 +480,7 @@ private:
 	};
 	FTurbulenceSpectrumCache SpectrumCache;
 
+	TWeakObjectPtr<const UObject> PrimaryListener;
 	float ListenerExposure = 1.f;
 	bool bListenerInRoom = false;
 	bool bListenerSheltered = false;

@@ -197,20 +197,33 @@ void UWindListenerComponent::BeginPlay()
 	{
 		UE_LOG(LogWindField, Warning, TEXT("WindListener on %s: no Audio Component to send Wind.* to"), *GetNameSafe(GetOwner()));
 	}
-	if (!UWindFieldSubsystem::Get(this))
+	UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
+	if (!Wind)
 	{
 		UE_LOG(LogWindField, Warning, TEXT("WindListener on %s: no Wind Field in this world, listener idle"), *GetNameSafe(GetOwner()));
 		SetComponentTickEnabled(false);
+		return;
+	}
+	bPrimaryListener = Wind->ClaimPrimaryListener(this);
+	if (!bPrimaryListener)
+	{
+		UE_LOG(LogWindField, Warning,
+			TEXT("WindListener on %s: another Wind Listener already drives the wind state in this world. This one only sends Wind.* to its own audio; it takes over when the first one is removed."),
+			*GetNameSafe(GetOwner()));
 	}
 }
 
 void UWindListenerComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this))
+	UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
+	if (Wind && Wind->IsPrimaryListener(this))
 	{
+		// Only the primary listener owns the shared state: a second listener leaving must not reset it for the first.
 		Wind->SetSingingReactors({});
 		Wind->SetListenerExposure(1.f);
+		Wind->ReleasePrimaryListener(this);
 	}
+	bPrimaryListener = false;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -885,6 +898,7 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		CheckTargets();
 	}
+	bPrimaryListener = Wind->ClaimPrimaryListener(this);
 
 	const FWindProfileRow Profile = Wind->GetProfile();
 	FVector Cam;
@@ -893,7 +907,10 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
-	Wind->SetListenerView(Cam, Rot);
+	if (bPrimaryListener)
+	{
+		Wind->SetListenerView(Cam, Rot);
+	}
 	ListenerLocation = Cam;
 	bHasMeasured = true;
 
@@ -941,7 +958,10 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 				EdgeAmount = 0.f;
 				Edge2Amount = 0.f;
 				Edge3Amount = 0.f;
-				Wind->SetSingingReactors({});
+				if (bPrimaryListener)
+				{
+					Wind->SetSingingReactors({});
+				}
 			}
 			else
 			{
@@ -949,7 +969,10 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 			}
 			ProbeTime_ms = static_cast<float>(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - Start));
 		}
-		Wind->SetListenerExposure(Exposure, bInRoom);
+		if (bPrimaryListener)
+		{
+			Wind->SetListenerExposure(Exposure, bInRoom);
+		}
 	}
 
 	SendAccumulator += DeltaTime;
@@ -2610,7 +2633,10 @@ void UWindListenerComponent::FindEdge(const FVector& Cam, float DeltaTime, float
 	Edge3Amount = SingingVoices[2].Amount;
 	Edge3Diameter_mm = SingingVoices[2].EffectiveDiameter_mm;
 
-	Wind->SetSingingReactors(Singers);
+	if (bPrimaryListener)
+	{
+		Wind->SetSingingReactors(Singers);
+	}
 }
 
 void UWindListenerComponent::ResetGeometry()
@@ -2653,7 +2679,8 @@ void UWindListenerComponent::ResetGeometry()
 		Voice.bPullingPitch = false;
 		Voice.HoldRemaining_s = 0.f;
 	}
-	if (UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this))
+	UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
+	if (Wind && Wind->IsPrimaryListener(this))
 	{
 		Wind->SetSingingReactors({});
 	}

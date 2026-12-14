@@ -105,6 +105,11 @@ AAudioDebugMonitor::AAudioDebugMonitor()
 void AAudioDebugMonitor::BeginPlay()
 {
 	Super::BeginPlay();
+#if UE_BUILD_SHIPPING
+	// Development aid. It stays on the demo maps, but a Shipping build never draws the panel, binds its key or ticks.
+	bShowPanel = false;
+	SetActorTickEnabled(false);
+#else
 	using namespace AudioDebugPrivate;
 
 	auto Input = [this](const TCHAR* Label, float Min, float Max, const TCHAR* Unit, bool bCentered = false)
@@ -185,6 +190,7 @@ void AAudioDebugMonitor::BeginPlay()
 
 	DrawHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateUObject(this, &AAudioDebugMonitor::DrawPanel));
 	TryBindInput();
+#endif
 }
 
 void AAudioDebugMonitor::EndPlay(const EEndPlayReason::Type EndPlayReason)
