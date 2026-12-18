@@ -417,7 +417,7 @@ Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the
 
 ## Demo maps
 
-Open any map in `/WindField/Demo/Maps` and press Play. The maps set no GameMode of their own: in a project made from the Third Person template you walk with its character, in an empty project you fly the default camera. `WindFieldQAControls` (`I` panel, `1`-`9` jumps) and `Audio Debug Monitor` (`M`) are already placed.
+Open any map in `/WindField/Demo/Maps` and press Play. The maps set no GameMode of their own: in a project made from the Third Person template you walk with its character, in an empty project you fly the default camera. `WindFieldQAControls` (`I` panel, `1`-`9` jumps) and `Audio Debug Monitor` (`M`) are already placed. In the car (`7`, `E`) the pawn's own controls are suspended: the default camera pawn sits in the driver's seat, `WASD` drives the car, and control returns on exit.
 
 | Map | What it shows |
 |---|---|

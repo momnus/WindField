@@ -20,6 +20,10 @@ class UWindListenerComponent;
  *  - W / S / A / D + Space: Drive / Steer / Brake (up to 120 km/h)
  *  - U: Toggle side windows (Closed / Open)
  *  - O: Toggle roof / convertible (Closed / Open)
+ *
+ * Works with any pawn, including the default flying camera pawn of an empty project:
+ * while seated the pawn's own input and movement are suspended, so WASD drives the car
+ * and the view follows the car heading; on exit the pawn's input is restored.
  */
 UCLASS(Blueprintable, meta = (DisplayName = "Wind Showcase Vehicle"))
 class WINDFIELD_API AWindShowcaseVehicle : public AActor
@@ -126,9 +130,12 @@ private:
 	APlayerController* GetLocalPC() const;
 	void EnterVehicle(APawn* Pawn);
 	void ExitVehicle();
+	void ReleaseSeatedPawn(bool bPlaceAtExit);
+	void RestorePawnInput(APawn* Pawn);
 
 	bool bPlayerSeated = false;
 	TWeakObjectPtr<APawn> SeatedPawn;
+	TWeakObjectPtr<APawn> PendingInputRestorePawn;
 	float SavedAirflowScale = 1.0f;
 	float CurrentSpeed_cms = 0.0f;
 	float WindowAnimAlpha = 0.0f; // 0 = closed, 1 = open

@@ -8,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PawnMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
@@ -222,9 +223,22 @@ void AWindShowcaseVehicle::EnterVehicle(APawn* Pawn)
 		SavedAirflowScale = Listener->MovementAirflowScale;
 	}
 
+	APlayerController* PawnPC = Cast<APlayerController>(Pawn->GetController());
+
 	SeatedPawn = Pawn;
 	bPlayerSeated = true;
+	if (PendingInputRestorePawn.Get() == Pawn)
+	{
+		PendingInputRestorePawn.Reset();
+	}
 
+	// Suspend the pawn's own controls: the default camera pawn of an empty project
+	// would otherwise keep flying on WASD while attached to the seat, and its E key
+	// (bound to MoveUp) would lift it out of the car.
+	if (PawnPC)
+	{
+		Pawn->DisableInput(PawnPC);
+	}
 	Pawn->SetActorEnableCollision(false);
 	if (ACharacter* Char = Cast<ACharacter>(Pawn))
 	{
@@ -234,7 +248,23 @@ void AWindShowcaseVehicle::EnterVehicle(APawn* Pawn)
 			Move->DisableMovement();
 		}
 	}
+	else if (UPawnMovementComponent* Move = Pawn->GetMovementComponent())
+	{
+		Move->StopMovementImmediately();
+	}
+	Pawn->ConsumeMovementInputVector();
+
 	Pawn->AttachToComponent(SeatPoint, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+
+	// Look straight ahead along the car so the view turns with the car, not with the old camera yaw.
+	if (PawnPC)
+	{
+		FRotator View = PawnPC->GetControlRotation();
+		View.Pitch = 0.f;
+		View.Roll = 0.f;
+		View.Yaw = GetActorRotation().Yaw;
+		PawnPC->SetControlRotation(View);
+	}
 	ApplyListenerAirflowState();
 }
 
@@ -244,12 +274,19 @@ void AWindShowcaseVehicle::ExitVehicle()
 	{
 		return;
 	}
+	ReleaseSeatedPawn(true);
+}
 
+void AWindShowcaseVehicle::ReleaseSeatedPawn(bool bPlaceAtExit)
+{
 	bPlayerSeated = false;
 	if (APawn* Pawn = SeatedPawn.Get())
 	{
 		Pawn->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-		Pawn->SetActorLocation(ExitPoint->GetComponentLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+		if (bPlaceAtExit && ExitPoint)
+		{
+			Pawn->SetActorLocation(ExitPoint->GetComponentLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+		}
 		Pawn->SetActorEnableCollision(true);
 		if (ACharacter* Char = Cast<ACharacter>(Pawn))
 		{
@@ -258,12 +295,47 @@ void AWindShowcaseVehicle::ExitVehicle()
 				Move->SetMovementMode(MOVE_Walking);
 			}
 		}
+		if (UPawnMovementComponent* Move = Pawn->GetMovementComponent())
+		{
+			Move->StopMovementImmediately();
+		}
+		RestorePawnInput(Pawn);
 	}
 	SeatedPawn.Reset();
 
 	if (UWindListenerComponent* Listener = FindWindListener())
 	{
 		Listener->MovementAirflowScale = SavedAirflowScale;
+	}
+}
+
+void AWindShowcaseVehicle::RestorePawnInput(APawn* Pawn)
+{
+	if (!Pawn)
+	{
+		return;
+	}
+	APlayerController* PC = Cast<APlayerController>(Pawn->GetController());
+	if (!PC)
+	{
+		return;
+	}
+	// E is still held on the exit press, and the default camera pawn maps E to MoveUp:
+	// wait for the key to go up so the player does not hop out of the car.
+	if (PC->IsInputKeyDown(EKeys::E))
+	{
+		PendingInputRestorePawn = Pawn;
+		return;
+	}
+	if (PendingInputRestorePawn.Get() == Pawn)
+	{
+		PendingInputRestorePawn.Reset();
+	}
+	Pawn->EnableInput(PC);
+	Pawn->ConsumeMovementInputVector();
+	if (UPawnMovementComponent* Move = Pawn->GetMovementComponent())
+	{
+		Move->StopMovementImmediately();
 	}
 }
 
@@ -300,30 +372,32 @@ void AWindShowcaseVehicle::Tick(float DeltaSeconds)
 		RightWindowMesh->SetVisibility(WindowAnimAlpha < 0.96f);
 	}
 
+	// Restore the pawn's controls once the exit key is released (see RestorePawnInput)
+	if (APawn* Pending = PendingInputRestorePawn.Get())
+	{
+		APlayerController* PendingPC = Cast<APlayerController>(Pending->GetController());
+		if (!PendingPC || !PendingPC->IsInputKeyDown(EKeys::E))
+		{
+			PendingInputRestorePawn.Reset();
+			if (PendingPC)
+			{
+				Pending->EnableInput(PendingPC);
+				Pending->ConsumeMovementInputVector();
+				if (UPawnMovementComponent* Move = Pending->GetMovementComponent())
+				{
+					Move->StopMovementImmediately();
+				}
+			}
+		}
+	}
+
 	// If player teleported away (e.g., QA jump key 1-6), release seat cleanly without pulling them back
 	if (bPlayerSeated)
 	{
 		APawn* P = SeatedPawn.Get();
 		if (!P || FVector::Dist(P->GetActorLocation(), SeatPoint->GetComponentLocation()) > 300.0f)
 		{
-			bPlayerSeated = false;
-			if (P)
-			{
-				P->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-				P->SetActorEnableCollision(true);
-				if (ACharacter* Char = Cast<ACharacter>(P))
-				{
-					if (UCharacterMovementComponent* Move = Char->GetCharacterMovement())
-					{
-						Move->SetMovementMode(MOVE_Walking);
-					}
-				}
-			}
-			SeatedPawn.Reset();
-			if (UWindListenerComponent* Listener = FindWindListener())
-			{
-				Listener->MovementAirflowScale = SavedAirflowScale;
-			}
+			ReleaseSeatedPawn(false);
 		}
 	}
 
@@ -384,6 +458,19 @@ void AWindShowcaseVehicle::Tick(float DeltaSeconds)
 		else
 		{
 			CurrentSpeed_cms = FMath::FInterpConstantTo(CurrentSpeed_cms, 0.0f, DeltaSeconds, BrakeDecel_cms2);
+		}
+
+		// Keep the view aligned with the car heading while driving (the pawn's own look input is off).
+		if (bPlayerSeated)
+		{
+			const float CarYaw = GetActorRotation().Yaw;
+			const FRotator View = PC->GetControlRotation();
+			if (FMath::Abs(FMath::FindDeltaAngleDegrees(View.Yaw, CarYaw)) > 0.01f)
+			{
+				FRotator Aligned = View;
+				Aligned.Yaw = CarYaw;
+				PC->SetControlRotation(Aligned);
+			}
 		}
 	}
 
