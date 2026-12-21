@@ -61,6 +61,12 @@ namespace WindListenerPrivate
 	constexpr float HighWindowPitch_deg = 25.f;
 	/** Admission of a high window relative to a door-height opening. */
 	constexpr float HighWindowScale = 0.6f;
+	/** Wind.Opening contribution of a fully transmitting closed pane (AcousticTransmission = 1). */
+	constexpr float GlassOpeningWeight = 0.30f;
+	/** Closed glass airflow gain: AcousticTransmission 0.35 facing upwind gives 0.525 (below an open window's 0.6). */
+	constexpr float GlassAirflowGain = 1.5f;
+	/** Soft airflow share kept through leeward/crosswind glass: 0.35 panes give 0.357 at zero WindWeight, 0.525 upwind. */
+	constexpr float GlassLeewardAirflowWeight = 0.6f;
 	const FName GroundTag(TEXT("WindGround"));
 
 	/** Landscape collision, or an actor or component tagged WindGround. */
@@ -526,7 +532,25 @@ float UWindListenerComponent::ComputeChannelVenturiFactor(float InChannel, const
 
 float UWindListenerComponent::ComputeGlassOpeningContribution(float AcousticTransmission, float WindWeight)
 {
-	return FMath::Clamp(AcousticTransmission, 0.f, 1.f) * 0.30f * FMath::Clamp(WindWeight, 0.f, 1.f);
+	return FMath::Clamp(AcousticTransmission, 0.f, 1.f) * WindListenerPrivate::GlassOpeningWeight * FMath::Clamp(WindWeight, 0.f, 1.f);
+}
+
+float UWindListenerComponent::ComputeGlassAirflowShare(TArrayView<const FWindRoomOpening> Openings)
+{
+	float Best = 0.f;
+	for (const FWindRoomOpening& Op : Openings)
+	{
+		if (!Op.bIsGlass)
+		{
+			continue;
+		}
+		// TransmissionScale holds the 0.30-weighted Wind.Opening contribution; recover the raw pane transmission.
+		const float RawTransmission = FMath::Clamp(Op.TransmissionScale / WindListenerPrivate::GlassOpeningWeight, 0.f, 1.f);
+		const float DirectionalWeight = FMath::Lerp(WindListenerPrivate::GlassLeewardAirflowWeight, 1.f, FMath::Clamp(Op.WindWeight, 0.f, 1.f));
+		const float Share = RawTransmission * DirectionalWeight * WindListenerPrivate::GlassAirflowGain;
+		Best = FMath::Max(Best, Share);
+	}
+	return FMath::Clamp(Best, 0.f, 1.f);
 }
 
 float UWindListenerComponent::ComputeRoomOpening(bool bIndoors, TArrayView<const FWindRoomOpening> Openings,
@@ -2747,7 +2771,9 @@ void UWindListenerComponent::SendParameters(float StepDeltaTime)
 	const float GroundOpen = 0.4f * OmniOpen + 0.6f * UpwindOpen;
 	const float IndoorShelter = FMath::Lerp(Profile.LeeSpeedFactor, 1.f, UpwindOpen)
 		* FMath::Lerp(Profile.LeeSpeedFactor, 1.f, FMath::Max(Sky, GroundOpen));
-	const float TargetIndoorAir = bUnderwater ? 0.f : (bInRoom ? FMath::Max(IndoorShelter, Opening * 0.6f) : 1.f);
+	const float GlassAirflow = bInRoom ? ComputeGlassAirflowShare(RoomOpenings) : 0.f;
+	const float TargetIndoorAir = bUnderwater ? 0.f
+		: (bInRoom ? FMath::Max(FMath::Max(IndoorShelter, Opening * 0.6f), GlassAirflow) : 1.f);
 	const float IndoorAirFactor = IndoorAirSmoother.Update(TargetIndoorAir, RealDeltaTime, 0.4f);
 	const float OutdoorVenturi = bInRoom ? 1.f : ChannelSpeedFactor;
 	const FVector WindVelocity = (Wind ? Wind->GetDirection() : FVector::ForwardVector) * MeanSpeed * HeightFactor * TerrainSpeedFactor * OutdoorVenturi * IndoorAirFactor;

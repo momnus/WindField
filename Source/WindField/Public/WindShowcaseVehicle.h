@@ -11,7 +11,8 @@ class UWindListenerComponent;
 
 /**
  * Lightweight interactive showcase car demonstrating WindField v2.2 vehicle acoustics:
- *  - Sealed glass cabin (WindObstacleUserData AcousticTransmission=0.35, MovementAirflowScale=0.0)
+ *  - Sealed glass cabin (WindObstacleUserData AcousticTransmission=0.35, MovementAirflowScale=0.0;
+ *    car speed stays out of airflow, while the glass admits soft muffled cabin wind from any heading)
  *  - Open side windows (MovementAirflowScale=0.55, side glass collision disabled)
  *  - Open roof / convertible (MovementAirflowScale=1.0, roof removed)
  *

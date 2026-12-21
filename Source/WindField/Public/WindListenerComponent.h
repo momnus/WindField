@@ -548,6 +548,13 @@ public:
 	/** Pure helper: acoustic transmission opening contribution for closed glass (0..1). */
 	static float ComputeGlassOpeningContribution(float AcousticTransmission, float WindWeight);
 
+	/**
+	 * Pure helper: indoor airflow share (0..1) admitted through closed glass openings.
+	 * Uses raw AcousticTransmission × a directional blend with a 0.6 leeward baseline, so windward glass breathes louder
+	 * while leeward/crosswind glass still admits soft muffled wind from any heading.
+	 */
+	static float ComputeGlassAirflowShare(TArrayView<const FWindRoomOpening> Openings);
+
 	/** True when the probe point is inside a water APhysicsVolume (wind and 3D fronts are silenced underwater). */
 	UPROPERTY(BlueprintReadOnly, Category = "Wind")
 	bool bUnderwater = false;

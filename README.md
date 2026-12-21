@@ -146,6 +146,7 @@ Every MetaSound shipped with this release already declares 1.1, so there is noth
   wake suction). In `MS_Amb_Wind` / `MSP_WindGeometry`, `Wind.Opening` lifts body `Shelter` (`+0.55`) and `Tone` (`+0.45`)
   so a windward window sounds louder and brighter while a closed room stays quiet and dark; Simple mode scales opening
   strength from `WallShelter`.
+- **Closed glass (`AcousticTransmission`):** glass still does not count as an open aperture (`Wind.Opening` gets `0.30 × AcousticTransmission × WindWeight`, with no slit whistle or Helmholtz resonance), but the head airflow admits its share `max(TransmissionScale / 0.30 × 1.5 × (0.6 + 0.4 × WindWeight))`: `0.35` facing upwind gives `0.525` (below an open window's `0.6`), while leeward/crosswind glass keeps `0.357`, so a room behind closed glass softly breathes muffled low wind from any direction. In the car this keeps wind audible inside while standing or driving on any heading without any car-speed contribution (`MovementAirflowScale = 0`).
 - **Slit whistles:** openings narrower than `SlitMaxWidth_m` (`0.10 m`) sing by Strouhal (`f = 0.2·U/w`) using slit width
   as diameter and enter the Stage B 3-voice chorus as virtual candidates (no reactor glow).
 - **Helmholtz resonance (`Wind.RoomResonance`):** room volume `V` comes from the radial polygon area of closed ray
@@ -155,8 +156,9 @@ Every MetaSound shipped with this release already declares 1.1, so there is noth
 
 **Air at the head (every send, 20 Hz).**
 - The listener's velocity is taken from the motion of the probe point (pawn, camera, vehicle or cinematic alike).
-- Airflow = wind × height factor × terrain factor − velocity × `MovementAirflow`. Running into the wind makes it louder, running
-  with it quieter, falling or riding in calm makes its own wind.
+- Airflow = wind × height factor × terrain factor − velocity × `MovementAirflow`; indoors both terms are multiplied by the
+  smooth `IndoorAirFactor = max(IndoorShelter, Opening × 0.6, GlassAirflow)` (0.4 s), where `GlassAirflow` is the closed-glass
+  share; outdoors it is 1. Running into the wind makes it louder, running with it quieter, falling or riding in calm makes its own wind.
 - `Wind.Intensity = 0.6 × (airflow / speed at intensity 0.6) ^ LoudnessExponent`: exponent 2 is physical (pressure
   ∝ speed², +12 dB per doubling), 0 sends the game's intensity unchanged.
 - `Wind.Balance = geometry balance + WindSideBalance × side the airflow comes from × airflow strength`.

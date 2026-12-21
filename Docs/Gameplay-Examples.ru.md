@@ -235,6 +235,8 @@ void AMyVehicle::OnDriverExited(APawn* Driver)
 }
 ```
 
+Закрытое стекло (`AcousticTransmission = 0.35`) не глушит салон полностью: оно пропускает мягкий приглушённый низкий ветер с любого направления (`0.357` с подветренной или боковой стороны, `0.525` навстречу ветру), а `MovementAirflowScale = 0` при этом убирает только вклад скорости машины, чтобы не было встречного урагана.
+
 ---
 
 ## 7. Живая демо-сцена `/WindField/Demo/Maps/L_Wind_GameplayShowcase`
@@ -247,9 +249,9 @@ void AMyVehicle::OnDriverExited(APawn* Driver)
 |---|---|---|
 | **`1`** | `1_Foliage_AudioDriver` | Кусты `SM_WindBush` с `M_WindFoliage` (наклон, раскачка веток и дрожь листьев от `MF_WindFront`) + `UWindAudioDriverComponent` с `MS_WindFoliage`: открытый куст vs куст за бетонной стеной |
 | **`2`** | `2a_Open_Window_Room` | Комната с открытым наветренным окном |
-| **`3`** | `2b_Closed_Glass_Room` | Такая же комната с закрытым стеклом (`AcousticTransmission = 0.35`, `Porosity = 0.0` — глухой направленный ветер без щелевого свиста) |
+| **`3`** | `2b_Closed_Glass_Room` | Такая же комната с закрытым стеклом (`AcousticTransmission = 0.35`, `Porosity = 0.0` — мягкий приглушённый направленный ветер без щелевого свиста) |
 | **`4`** | `3_Calm_Zone` | `AWindZone` с профилем `Calm` — пройди на юг в `4_Storm_Zone` и послушай плавный кроссфейд `1.5 с` |
 | **`5`** | `4_Storm_Zone` | `AWindZone` с профилем `Storm` (`Intensity = 0.90`) + Niagara-эмиттер бури + принудительный порыв по `T` |
 | **`6`** | `5_Venturi_Alley_Stereo` | Узкий продольный переулок (эффект Вентури `×1.20`) с реакторами `SM_WindRod` для проверки TPS и стерео-хора |
-| **`7`** | `7_Vehicle_Cabin` | Интерактивная машина `AWindShowcaseVehicle` на 150-метровой трассе: **`E`** сесть/выйти, **`WASD` + `Space`** разгон до 120 км/ч, **`U`** опустить/поднять стёкла (`MovementAirflowScale` `0.0 → 0.55`), **`O`** открыть/закрыть крышу-кабриолет (`1.0`). Лобовое и боковые стёкла имеют `WindObstacleUserData` (`AcousticTransmission = 0.35`). |
+| **`7`** | `7_Vehicle_Cabin` | Интерактивная машина `AWindShowcaseVehicle` на 150-метровой трассе: **`E`** сесть/выйти, **`WASD` + `Space`** разгон до 120 км/ч, **`U`** опустить/поднять стёкла (`MovementAirflowScale` `0.0 → 0.55`), **`O`** открыть/закрыть крышу-кабриолет (`1.0`). Лобовое и боковые стёкла имеют `WindObstacleUserData` (`AcousticTransmission = 0.35`): в закрытом салоне слышен мягкий приглушённый ветер на месте и в движении с любого курса, без урагана от скорости. |
 | **`8`** | `8_Niagara_WindVFX` | Кейс Niagara VFX: `NiagaraActor` с `/WindField/Demo/VFX/NS_WindLeaves` и `UWindNiagaraDriverComponent` — листья летят по ветру, за бетонной стеной почти не летят, в `Storm`-зоне срываются пачкой. Шорох `MS_WindLeavesSwirl` на каждом эмиттере. |

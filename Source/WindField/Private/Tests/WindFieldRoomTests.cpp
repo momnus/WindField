@@ -146,6 +146,50 @@ bool FWindFieldRoomSlitWhistleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldRoomGlassAirflowTest, "WindField.Room.GlassAirflow", WindFieldRoomTestsPrivate::Flags)
+bool FWindFieldRoomGlassAirflowTest::RunTest(const FString& Parameters)
+{
+	// Closed glass keeps the room sealed for Wind.Opening/whistles, but admits soft wind into the indoor airflow factor.
+	const float GlassScale = UWindListenerComponent::ComputeGlassOpeningContribution(0.35f, 1.f);
+	FWindRoomOpening Windward;
+	Windward.Direction = FVector2D(-1.f, 0.f);
+	Windward.Openness = 1.f;
+	Windward.Width_m = 1.5f;
+	Windward.Height_m = 1.5f;
+	Windward.bIsGlass = true;
+	Windward.TransmissionScale = GlassScale;
+	Windward.WindWeight = 1.f;
+
+	const float Share = UWindListenerComponent::ComputeGlassAirflowShare(MakeArrayView(&Windward, 1));
+	TestEqual(TEXT("closed glass 0.35 facing upwind admits 0.525 airflow share"), Share, 0.525f, 1e-4f);
+	TestTrue(TEXT("glass airflow share rises above the sealed-room shelter floor"), Share > 0.4f);
+
+	const float Open = UWindListenerComponent::ComputeRoomOpening(true, MakeArrayView(&Windward, 1), FVector2D(-1.f, 0.f), 0.2f, 1.f);
+	TestTrue(TEXT("glass share stays below an open window's 0.6 share"), Share < 0.6f);
+	TestTrue(TEXT("glass Wind.Opening stays much smaller than its airflow share"), Open < Share * 0.5f);
+
+	FWindRoomOpening Leeward = Windward;
+	Leeward.WindWeight = 0.2f;
+	const float LeewardShare = UWindListenerComponent::ComputeGlassAirflowShare(MakeArrayView(&Leeward, 1));
+	TestEqual(TEXT("leeward/crosswind glass keeps a 0.357 soft airflow share"), LeewardShare, 0.357f, 1e-4f);
+	TestTrue(TEXT("leeward glass stays audible above the sealed-room shelter floor"), LeewardShare > 0.3f);
+	TestTrue(TEXT("leeward glass is quieter than upwind glass"), LeewardShare < Share);
+
+	FWindRoomOpening ZeroWeight = Windward;
+	ZeroWeight.WindWeight = 0.f;
+	TestEqual(TEXT("zero wind weight still keeps a 0.315 glass share"), UWindListenerComponent::ComputeGlassAirflowShare(MakeArrayView(&ZeroWeight, 1)), 0.315f, 1e-4f);
+
+	FWindRoomOpening OpenPane = Windward;
+	OpenPane.bIsGlass = false;
+	TestEqual(TEXT("non-glass openings do not contribute glass airflow"), UWindListenerComponent::ComputeGlassAirflowShare(MakeArrayView(&OpenPane, 1)), 0.f, 1e-4f);
+	TestEqual(TEXT("no openings give zero glass airflow"), UWindListenerComponent::ComputeGlassAirflowShare({}), 0.f, 1e-4f);
+
+	FWindRoomOpening FullPane = Windward;
+	FullPane.TransmissionScale = UWindListenerComponent::ComputeGlassOpeningContribution(1.f, 1.f);
+	TestEqual(TEXT("full transmission clamps the airflow share to 1"), UWindListenerComponent::ComputeGlassAirflowShare(MakeArrayView(&FullPane, 1)), 1.f, 1e-4f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldRoomProfileTest, "WindField.Room.ProfileSimpleVsAdvanced", WindFieldRoomTestsPrivate::Flags)
 bool FWindFieldRoomProfileTest::RunTest(const FString& Parameters)
 {
