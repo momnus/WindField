@@ -155,7 +155,9 @@ Every MetaSound shipped with this release already declares 1.1, so there is noth
   the graph (`f < 30 Hz`); small cavities (`f >= 30 Hz`) cross over into a resonant bandpass hum. `wind.Rooms 0` turns it off for A/B.
 
 **Air at the head (every send, 20 Hz).**
-- The listener's velocity is taken from the motion of the probe point (pawn, camera, vehicle or cinematic alike).
+- The listener's velocity is taken from the motion of the probe point (pawn, camera, vehicle or cinematic alike). A teleport
+  resets it: a step at 120 m/s or faster, or a step over 5 m that the previous frame's motion does not explain, so a slow frame
+  in a fast car does not interrupt the wind.
 - Airflow = wind × height factor × terrain factor − velocity × `MovementAirflow`; indoors both terms are multiplied by the
   smooth `IndoorAirFactor = max(IndoorShelter, Opening × 0.6, GlassAirflow)` (0.4 s), where `GlassAirflow` is the closed-glass
   share; outdoors it is 1. Running into the wind makes it louder, running with it quieter, falling or riding in calm makes its own wind.

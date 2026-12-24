@@ -251,4 +251,50 @@ bool FWindFieldV22AudioDriverAndVehicleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// A slow frame at high speed must not look like a teleport: the wind of the movement would drop out and swell back.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldListenerTeleportTest, "WindField.Hardening.ListenerTeleport",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWindFieldListenerTeleportTest::RunTest(const FString& Parameters)
+{
+	FVector Velocity, LastRaw;
+	const auto Reset = [&](const FVector& V) { Velocity = V; LastRaw = V; };
+	const auto Step = [&](const FVector& Step_cm, float Dt) { return UWindListenerComponent::UpdateListenerVelocity(Velocity, LastRaw, Step_cm, Dt); };
+
+	// Frame times recorded in PIE at a steady 120 km/h; the steps of 172 and 187 ms are longer than 5 m.
+	const FVector Car(12000.f / 3.6f, 0.f, 0.f);
+	Reset(Car);
+	for (const float Dt : { 0.016f, 0.109f, 0.125f, 0.172f, 0.172f, 0.078f, 0.125f, 0.187f, 0.016f })
+	{
+		TestFalse(FString::Printf(TEXT("120 km/h, %.0f ms frame is not a teleport"), Dt * 1000.f), Step(Car * Dt, Dt));
+		TestEqual(TEXT("120 km/h: the velocity holds through slow frames"), Velocity, Car, 1.f);
+	}
+
+	const FVector Fast(0.f, 30000.f / 3.6f, 0.f);
+	Reset(Fast);
+	TestFalse(TEXT("300 km/h, 200 ms hitch is not a teleport"), Step(Fast * 0.2f, 0.2f));
+	TestEqual(TEXT("300 km/h: the velocity holds through the hitch"), Velocity, Fast, 1.f);
+
+	// Constant 5 fps from a standstill: one frame at most is taken for a teleport, then the velocity builds up.
+	Reset(FVector::ZeroVector);
+	Step(Car * 0.2f, 0.2f);
+	for (int32 i = 0; i < 10; ++i)
+	{
+		TestFalse(TEXT("steady 5 fps travel is motion"), Step(Car * 0.2f, 0.2f));
+	}
+	TestTrue(TEXT("steady 5 fps travel reaches the car speed"), Velocity.Equals(Car, 10.f));
+
+	// Real teleports still reset, also in a slow frame and while driving.
+	Reset(FVector::ZeroVector);
+	TestTrue(TEXT("18 m jump in a 16 ms frame"), Step(FVector(1800.f, 0.f, 0.f), 0.016f));
+	TestFalse(TEXT("standing after the jump"), Step(FVector::ZeroVector, 0.016f));
+	TestTrue(TEXT("no velocity is left after the jump"), Velocity.IsNearlyZero());
+	Reset(FVector::ZeroVector);
+	TestTrue(TEXT("10 m jump in a 172 ms frame from a standstill"), Step(FVector(0.f, 1000.f, 0.f), 0.172f));
+	Reset(Car);
+	TestTrue(TEXT("10 m sideways jump in a 172 ms frame at 120 km/h"), Step(Car * 0.172f + FVector(0.f, 1000.f, 0.f), 0.172f));
+	TestTrue(TEXT("the jump zeroes the driving velocity"), Velocity.IsZero());
+	return true;
+}
+
 #endif

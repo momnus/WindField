@@ -63,6 +63,10 @@ namespace WindListenerPrivate
 	constexpr float HighWindowScale = 0.6f;
 	/** Wind.Opening contribution of a fully transmitting closed pane (AcousticTransmission = 1). */
 	constexpr float GlassOpeningWeight = 0.30f;
+	/** A longer step in one frame is a teleport, unless it continues the previous frame's motion. */
+	constexpr float TeleportStep_cm = 500.f;
+	/** A step this fast is always a teleport (120 m/s). */
+	constexpr float TeleportSpeed_cms = 12000.f;
 	/** Closed glass airflow gain: AcousticTransmission 0.35 facing upwind gives 0.525 (below an open window's 0.6). */
 	constexpr float GlassAirflowGain = 1.5f;
 	/** Soft airflow share kept through leeward/crosswind glass: 0.35 panes give 0.357 at zero WindWeight, 0.525 upwind. */
@@ -530,6 +534,18 @@ float UWindListenerComponent::ComputeChannelVenturiFactor(float InChannel, const
 	return FMath::Lerp(1.f, MaxFactor, FMath::Clamp(InChannel, 0.f, 1.f) * Align);
 }
 
+bool UWindListenerComponent::UpdateListenerVelocity(FVector& InOutVelocity, FVector& InOutLastRawVelocity, const FVector& Step_cm, float DeltaTime)
+{
+	const FVector Raw = Step_cm / DeltaTime;
+	// Fast travel covers a long step in a slow frame (120 km/h: 5 m in 150 ms), so a long step alone is not a teleport.
+	const bool bLongStep = Step_cm.SizeSquared() > FMath::Square(WindListenerPrivate::TeleportStep_cm);
+	const bool bContinuesMotion = FVector::DistSquared(Step_cm, InOutLastRawVelocity * DeltaTime) <= FMath::Square(WindListenerPrivate::TeleportStep_cm);
+	const bool bTeleport = Raw.SizeSquared() >= FMath::Square(WindListenerPrivate::TeleportSpeed_cms) || (bLongStep && !bContinuesMotion);
+	InOutLastRawVelocity = Raw;
+	InOutVelocity = bTeleport ? FVector::ZeroVector : FMath::Lerp(InOutVelocity, Raw, 1.f - FMath::Exp(-DeltaTime / 0.25f));
+	return bTeleport;
+}
+
 float UWindListenerComponent::ComputeGlassOpeningContribution(float AcousticTransmission, float WindWeight)
 {
 	return FMath::Clamp(AcousticTransmission, 0.f, 1.f) * WindListenerPrivate::GlassOpeningWeight * FMath::Clamp(WindWeight, 0.f, 1.f);
@@ -941,17 +957,9 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	// Velocity of the listener point from its motion (works for any probe origin: pawn, camera, vehicle, cinematic).
 	if (bHasPrevView && DeltaTime > KINDA_SMALL_NUMBER)
 	{
-		const float DistSq = FVector::DistSquared(Cam, PrevViewLocation);
-		const FVector Raw = (Cam - PrevViewLocation) / DeltaTime;
-		const bool bTeleport = DistSq > FMath::Square(500.f) || Raw.SizeSquared() >= FMath::Square(12000.f);
-		if (!bTeleport)
+		if (UpdateListenerVelocity(ListenerVelocity, LastRawVelocity, Cam - PrevViewLocation, DeltaTime))
 		{
-			ListenerVelocity = FMath::Lerp(ListenerVelocity, Raw, 1.f - FMath::Exp(-DeltaTime / 0.25f));
-		}
-		else
-		{
-			// Teleport / QA jump (> 5 m or >= 120 m/s): zero stale velocity and refresh geometry, terrain, and room immediately.
-			ListenerVelocity = FVector::ZeroVector;
+			// Teleport / QA jump: the stale velocity is zeroed; refresh geometry, terrain, and room immediately.
 			ProbeAccumulator = Profile.ProbeInterval_s;
 			TerrainAccumulator = TerrainProbeInterval_s;
 			RoomRefineAccumulator = RoomRefineInterval_s;

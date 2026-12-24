@@ -545,6 +545,12 @@ public:
 	/** Pure helper: longitudinal Venturi speed-up factor (1..MaxVenturi) when a narrow canyon aligns with the wind. */
 	static float ComputeChannelVenturiFactor(float InChannel, const FVector2D& PassageAxis, const FVector2D& WindDir, float MaxVenturi);
 
+	/**
+	 * Pure helper: smooths the listener velocity (cm/s) from one frame's step. Returns true on a teleport and zeroes the velocity.
+	 * A teleport is a step at 120 m/s or faster, or a step over 5 m that the previous frame's motion does not explain.
+	 */
+	static bool UpdateListenerVelocity(FVector& InOutVelocity, FVector& InOutLastRawVelocity, const FVector& Step_cm, float DeltaTime);
+
 	/** Pure helper: acoustic transmission opening contribution for closed glass (0..1). */
 	static float ComputeGlassOpeningContribution(float AcousticTransmission, float WindWeight);
 
@@ -633,6 +639,8 @@ private:
 	TArray<float, TInlineAllocator<32>> PrevOpen;
 	FVector2D ChannelAxis2D = FVector2D::UnitX();
 	FVector PrevViewLocation = FVector::ZeroVector;
+	/** Unsmoothed velocity of the previous frame, cm/s: tells fast travel in a slow frame from a teleport. */
+	FVector LastRawVelocity = FVector::ZeroVector;
 	FRotator LastViewRotation = FRotator::ZeroRotator;
 	bool bHasPrevView = false;
 
