@@ -372,7 +372,7 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
 - **Wind Field QA Controls** (actor): `G` / `F` A/B, `T` gust, `R` replay seed, `N` next seed, `P` profile toggle,
   `V` debug draw (including the terrain ring and room opening rectangles), `K` stat, `Z` / `X` intensity, `1`-`9` jump points (`Stops`, each with a hint), `I` hides the
   panel (shows envelope, active front width/offset, terrain relief, room/openings state and all 3 singing voices). Keys are properties.
-- **Automation tests** (`WindField.*`, 40 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
+- **Automation tests** (`WindField.*`, 45 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
   EN 1991-1-4 length scale, σ from Iu, −5/3 von Kármán spectrum slope, front peak coincidence), gust determinism, gust statistics (Poisson intervals, yaw
   sigma, gust factor), airflow physics (log profile, loudness law, cross flow), interface contract, reactor grid with
   instances, resonance (lock-in curve, `d_eff` compensation, `f1=0` regression, 3-voice chorus + hysteresis, multi-reactor
