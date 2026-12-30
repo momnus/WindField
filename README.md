@@ -42,6 +42,15 @@ so it fits whatever the project already has:
 | 2 | Let the game own the wind: an **AWindDirectionalSource** in the level, or **IWindProvider** on your weather + `SetProvider`. Place **Wind Zone** actors for areas | Fronts follow the foliage's wind; a valley is calmer, a ridge is stormier, a biome switches its profile row |
 | 3 | Keep **Parameter Collection** (`MPC_Wind` by default) and/or set a **Niagara Parameter Collection** in the settings; use **MF_WindFront** in materials (example: **M_WindReactor**) | The gust is seen and heard as one event, computed on the GPU per pixel |
 
+## Packaging a game
+
+The plugin has C++ code, so a packaged game has to be compiled together with it. This takes Visual Studio 2022 with the C++ tools, even if you use the Prebuilt archive: its binaries are for the editor only.
+
+- **C++ project:** nothing to do, the plugin is compiled along with the game.
+- **Blueprint-only project:** add any C++ class first (**Tools → New C++ Class → None**), then package as usual. Without it, if nothing else in the project needs compiling, Unreal takes its ready-made game program. Your project's plugins are not in it, and the game closes at start with the message `Plugin 'WindField' failed to load because module 'WindField' could not be found`.
+
+The assets chosen in **Project Settings → Plugins → Wind Field** (profile table, gust sound and attenuation, parameter collections) are added to the game by the plugin itself, since 2.4.3.
+
 ## Contract: the `Wind` interface (v1.0, v1.1)
 
 Add it in a MetaSound: **Interfaces → Wind** (a new sound gets the latest version, 1.1). All inputs are Float. The
@@ -372,7 +381,7 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
 - **Wind Field QA Controls** (actor): `G` / `F` A/B, `T` gust, `R` replay seed, `N` next seed, `P` profile toggle,
   `V` debug draw (including the terrain ring and room opening rectangles), `K` stat, `Z` / `X` intensity, `1`-`9` jump points (`Stops`, each with a hint), `I` hides the
   panel (shows envelope, active front width/offset, terrain relief, room/openings state and all 3 singing voices). Keys are properties.
-- **Automation tests** (`WindField.*`, 47 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
+- **Automation tests** (`WindField.*`, 48 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
   EN 1991-1-4 length scale, σ from Iu, −5/3 von Kármán spectrum slope, front peak coincidence), gust determinism, gust statistics (Poisson intervals, yaw
   sigma, gust factor), airflow physics (log profile, loudness law, cross flow), interface contract, reactor grid with
   instances, the warm-up of reactor queries, resonance (lock-in curve, `d_eff` compensation, `f1=0` regression, 3-voice chorus + hysteresis, multi-reactor

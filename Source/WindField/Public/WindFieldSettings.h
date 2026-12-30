@@ -24,6 +24,12 @@ class WINDFIELD_API UWindFieldSettings : public UDeveloperSettings
 public:
 	virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 
+	/**
+	 * Packages of all the assets chosen here. The cooker does not see them by itself: a path in the settings is not a reference
+	 * from a map. The editor module adds them to every packaged game, or the 3D gust layer and the profiles would be missing there.
+	 */
+	TArray<FName> GetAssetPackages() const;
+
 	/** Data Table with rows of FWindProfileRow. Default: the plugin's DT_WindProfile (10 rows). Empty = built-in defaults. */
 	UPROPERTY(Config, EditAnywhere, Category = "Profile", meta = (RequiredAssetDataTags = "RowStructure=/Script/WindField.WindProfileRow"))
 	TSoftObjectPtr<UDataTable> ProfileTable = TSoftObjectPtr<UDataTable>(FSoftObjectPath(TEXT("/WindField/Profiles/DT_WindProfile.DT_WindProfile")));

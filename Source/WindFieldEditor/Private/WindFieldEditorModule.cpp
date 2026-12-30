@@ -1,5 +1,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Docking/TabManager.h"
+#include "GameDelegates.h"
+#include "Misc/PackageName.h"
 #include "Modules/ModuleManager.h"
 #include "SWindDesigner.h"
 #include "SWindReactorSetup.h"
@@ -7,6 +9,7 @@
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "WindFieldEditorLibrary.h"
+#include "WindFieldSettings.h"
 #include "WorkspaceMenuStructure.h"
 #include "WorkspaceMenuStructureModule.h"
 
@@ -18,12 +21,25 @@ namespace WindFieldEditorTabs
 	const FName WindReactorSetup(TEXT("WindReactorSetup"));
 }
 
-// Validators and the editor library are UObjects: gathered automatically. The module registers the Wind Designer and Wind Reactor Setup tabs.
+// Validators and the editor library are UObjects: gathered automatically. The module registers the Wind Designer and Wind Reactor Setup tabs
+// and puts the assets chosen in the settings into packaged games.
 class FWindFieldEditorModule : public IModuleInterface
 {
 public:
 	virtual void StartupModule() override
 	{
+		CookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda(
+			[](TConstArrayView<const ITargetPlatform*>, TArray<FName>& PackagesToCook, TArray<FName>&)
+			{
+				for (const FName Package : GetDefault<UWindFieldSettings>()->GetAssetPackages())
+				{
+					if (FPackageName::DoesPackageExist(Package.ToString())) // a deleted asset is reported by the game log, not by a failed build
+					{
+						PackagesToCook.AddUnique(Package);
+					}
+				}
+			});
+
 		FGlobalTabmanager::Get()->RegisterNomadTabSpawner(WindFieldEditorTabs::WindDesigner,
 			FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
 			{
@@ -66,12 +82,16 @@ public:
 
 	virtual void ShutdownModule() override
 	{
+		FGameDelegates::Get().GetModifyCookDelegate().Remove(CookHandle);
 		if (FSlateApplication::IsInitialized())
 		{
 			FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(WindFieldEditorTabs::WindDesigner);
 			FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(WindFieldEditorTabs::WindReactorSetup);
 		}
 	}
+
+private:
+	FDelegateHandle CookHandle;
 };
 
 IMPLEMENT_MODULE(FWindFieldEditorModule, WindFieldEditor)

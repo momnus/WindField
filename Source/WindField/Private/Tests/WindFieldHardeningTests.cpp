@@ -1,5 +1,7 @@
 #include "Misc/AutomationTest.h"
+#include "Misc/PackageName.h"
 #include "WindAudioDriverComponent.h"
+#include "WindFieldSettings.h"
 #include "WindFieldTypes.h"
 #include "WindListenerComponent.h"
 #include "WindObstacleUserData.h"
@@ -294,6 +296,35 @@ bool FWindFieldListenerTeleportTest::RunTest(const FString& Parameters)
 	Reset(Car);
 	TestTrue(TEXT("10 m sideways jump in a 172 ms frame at 120 km/h"), Step(Car * 0.172f + FVector(0.f, 1000.f, 0.f), 0.172f));
 	TestTrue(TEXT("the jump zeroes the driving velocity"), Velocity.IsZero());
+	return true;
+}
+
+// Assets named only in the settings are invisible to the cooker: the list handed over to it must hold all of them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldSettingsAssetsTest, "WindField.Hardening.SettingsAssetsReachTheGame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FWindFieldSettingsAssetsTest::RunTest(const FString& Parameters)
+{
+	UWindFieldSettings* Settings = NewObject<UWindFieldSettings>();
+	Settings->ProfileTable = FSoftObjectPath(TEXT("/WindField/Profiles/DT_WindProfile.DT_WindProfile"));
+	Settings->FrontSound = FSoftObjectPath(TEXT("/WindField/MetaSounds/MS_Amb_GustFront.MS_Amb_GustFront"));
+	Settings->FrontAttenuation = FSoftObjectPath(TEXT("/WindField/Audio/ATT_GustFront.ATT_GustFront"));
+	Settings->ParameterCollection = FSoftObjectPath(TEXT("/WindField/Materials/MPC_Wind.MPC_Wind"));
+	Settings->NiagaraParameterCollection = nullptr;
+
+	TArray<FName> Packages = Settings->GetAssetPackages();
+	TestEqual(TEXT("the four default assets"), Packages.Num(), 4);
+	for (const FName Package : Packages)
+	{
+		TestTrue(FString::Printf(TEXT("%s is in the plugin"), *Package.ToString()), FPackageName::DoesPackageExist(Package.ToString()));
+	}
+
+	Settings->FrontSound = nullptr;
+	Settings->ProfileTable = FSoftObjectPath(TEXT("/Game/Wind/DT_MyWind.DT_MyWind"));
+	Packages = Settings->GetAssetPackages();
+	TestEqual(TEXT("a cleared field is left out"), Packages.Num(), 3);
+	TestTrue(TEXT("the project's own table is in"), Packages.Contains(FName(TEXT("/Game/Wind/DT_MyWind"))));
+	TestFalse(TEXT("the replaced table is not"), Packages.Contains(FName(TEXT("/WindField/Profiles/DT_WindProfile"))));
 	return true;
 }
 
