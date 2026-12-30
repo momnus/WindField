@@ -372,10 +372,10 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
 - **Wind Field QA Controls** (actor): `G` / `F` A/B, `T` gust, `R` replay seed, `N` next seed, `P` profile toggle,
   `V` debug draw (including the terrain ring and room opening rectangles), `K` stat, `Z` / `X` intensity, `1`-`9` jump points (`Stops`, each with a hint), `I` hides the
   panel (shows envelope, active front width/offset, terrain relief, room/openings state and all 3 singing voices). Keys are properties.
-- **Automation tests** (`WindField.*`, 45 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
+- **Automation tests** (`WindField.*`, 47 tests): front profile (clamped `0..1`, 2 overlapping fronts), window opening pan, finite lateral front width, unified gust envelope (determinism,
   EN 1991-1-4 length scale, σ from Iu, −5/3 von Kármán spectrum slope, front peak coincidence), gust determinism, gust statistics (Poisson intervals, yaw
   sigma, gust factor), airflow physics (log profile, loudness law, cross flow), interface contract, reactor grid with
-  instances, resonance (lock-in curve, `d_eff` compensation, `f1=0` regression, 3-voice chorus + hysteresis, multi-reactor
+  instances, the warm-up of reactor queries, resonance (lock-in curve, `d_eff` compensation, `f1=0` regression, 3-voice chorus + hysteresis, multi-reactor
   glow, deterministic diameter jitter), shelter (lee by obstacle height and porosity, the profile with displacement height,
   the Simple knobs behind them), terrain relief (flat/no-ring fallback, crest speed-up, hollow shelter, 0.5..1.8 clamps,
   lee vs windward slope, no double-counting with height), rooms (enclosure threshold, Helmholtz formula vs hand calculation,
@@ -392,12 +392,16 @@ when `HalfWidth > 0` (`Right = (−FrontDir.y, FrontDir.x)`), returning `Gust = 
 - **Per probe:** `RayCount` line traces, up to 3 low rays and 3 obstacle tops, roof, floor, up to 2 terrain traces
   (≤ 18 at 8 rays), plus 8 terrain ring points once per second (1 Hz, 1–3 traces each when skipping roofs/floors),
   room opening refinement only indoors at 1 Hz (0 traces outdoors), up to 6 hidden tests (+ held voices), and a closest-point query per reactor in range.
+- **First query of a run:** Windows reads the engine's distance code from the disk when it is first called, and the game thread
+  waits (8-190 ms measured on a hard drive). So each different reactor mesh is asked once when the level starts and when
+  the set of reactors changes: the wait falls into loading, not onto the first cable the player walks up to.
 - **Per front step (20 Hz):** the reactors in range come from a uniform grid (20 m cells) around the listener, so
   the cost follows how many are near, not how many exist. Each costs one dot product and one exp, plus about ten
   parameter sets in total. Instanced reactors glow through custom data, written only when the value changes.
 - **Sounds:** one extra voice (the 3D layer) while a front is active. **Memory:** the registry.
 
 Measure with `stat WindField` or `wind.Probe.Bench 500` on your hardware (in the demo map `L_WindField`: `0.015–0.024 ms` per probe, well under the `0.1 ms` budget).
+The `CPU` line of the QA panel (`I`) shows the average per frame over the last second and turns orange above that budget. The last tick and the last probe stand beside it: they do not run every frame.
 
 ## Plugin content
 

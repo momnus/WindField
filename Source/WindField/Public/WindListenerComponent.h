@@ -325,6 +325,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Wind")
 	float ProbeTime_ms = 0.f;
 
+	/** Cost of this listener per frame, averaged over the last second: probes, smoothing and sending to the sound, ms. */
+	UFUNCTION(BlueprintPure, Category = "Wind")
+	float GetAverageFrameTime_ms() const { return CostMeter.GetAverage_ms(); }
+
 	/** Velocity of the listener point, cm/s (smoothed). */
 	UPROPERTY(BlueprintReadOnly, Category = "Wind")
 	FVector ListenerVelocity = FVector::ZeroVector;
@@ -652,6 +656,7 @@ private:
 
 	float ProbeAccumulator = 0.f;
 	float SendAccumulator = 0.f;
+	FWindCostMeter CostMeter;
 	float TerrainAccumulator = 0.f;
 	float RoomRefineAccumulator = 0.f;
 	bool bTargetsChecked = false;

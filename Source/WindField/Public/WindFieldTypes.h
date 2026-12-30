@@ -357,6 +357,46 @@ struct WINDFIELD_API FWindSample
 	float FrontGust = 0.f;
 };
 
+/**
+ * Average CPU cost of the wind per frame. The wind works in steps (gust front 20 times a second, geometry probe 5 times a second),
+ * so the cost of the last step says little about a frame: frames with nothing to do count too, as zero.
+ */
+struct FWindCostMeter
+{
+	/** Game seconds in one average. */
+	static constexpr float Window_s = 1.f;
+
+	/** Call once per frame. */
+	void AddFrame(double Cost_ms, float DeltaTime)
+	{
+		Sum_ms += Cost_ms;
+		++Frames;
+		Elapsed_s += DeltaTime;
+		const bool bWindowDone = Elapsed_s >= Window_s;
+		if (bWindowDone || !bHasWindow)
+		{
+			// Until the first window is over, show what there is so far.
+			Average_ms = static_cast<float>(Sum_ms / Frames);
+		}
+		if (bWindowDone)
+		{
+			bHasWindow = true;
+			Sum_ms = 0.0;
+			Frames = 0;
+			Elapsed_s = 0.f;
+		}
+	}
+
+	float GetAverage_ms() const { return Average_ms; }
+
+private:
+	double Sum_ms = 0.0;
+	int32 Frames = 0;
+	float Elapsed_s = 0.f;
+	float Average_ms = 0.f;
+	bool bHasWindow = false;
+};
+
 /** The gust front currently crossing the world: a plane moving along Direction. */
 USTRUCT(BlueprintType)
 struct WINDFIELD_API FWindFront

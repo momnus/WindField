@@ -70,4 +70,43 @@ bool FWindFieldSimpleKnobsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// The QA panel's CPU line: a cost per frame, not the cost of the last step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldCostMeterTest, "WindField.Perf.CostPerFrame", WindFieldTuningTestsPrivate::Flags)
+bool FWindFieldCostMeterTest::RunTest(const FString& Parameters)
+{
+	constexpr float Frame_s = 1.f / 64.f; // exact in binary: 64 frames are exactly one window
+
+	FWindCostMeter Meter;
+	TestEqual(TEXT("nothing measured yet"), Meter.GetAverage_ms(), 0.f);
+	Meter.AddFrame(0.12, Frame_s);
+	TestEqual(TEXT("before the first window is over: the average so far"), Meter.GetAverage_ms(), 0.12f, 1e-6f);
+
+	// A 0.16 ms probe every 16 frames is 0.01 ms per frame.
+	FWindCostMeter Probe;
+	for (int32 i = 0; i < 64; ++i)
+	{
+		Probe.AddFrame(i % 16 == 0 ? 0.16 : 0.0, Frame_s);
+	}
+	TestEqual(TEXT("work once in 16 frames is spread over all of them"), Probe.GetAverage_ms(), 0.01f, 1e-6f);
+
+	// The number on the panel holds still inside a window and does not remember the previous one.
+	Probe.AddFrame(5.0, Frame_s);
+	TestEqual(TEXT("steady until the window ends"), Probe.GetAverage_ms(), 0.01f, 1e-6f);
+	for (int32 i = 0; i < 63; ++i)
+	{
+		Probe.AddFrame(0.0, Frame_s);
+	}
+	TestEqual(TEXT("a spike is not hidden"), Probe.GetAverage_ms(), 5.f / 64.f, 1e-5f);
+	for (int32 i = 0; i < 64; ++i)
+	{
+		Probe.AddFrame(0.0, Frame_s);
+	}
+	TestEqual(TEXT("an idle second is zero"), Probe.GetAverage_ms(), 0.f);
+
+	// A frame longer than the window closes it at once.
+	Probe.AddFrame(0.5, 2.f);
+	TestEqual(TEXT("one long frame"), Probe.GetAverage_ms(), 0.5f, 1e-6f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

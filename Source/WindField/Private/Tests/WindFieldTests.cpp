@@ -8,6 +8,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "WindFieldInterface.h"
@@ -323,6 +324,62 @@ bool FWindFieldReactorGridTest::RunTest(const FString& Parameters)
 
 		Wind->UnregisterReactor(ISM);
 		TestEqual(TEXT("unregistering the ISM removes its instances"), Wind->GetReactorCount(InRange), 2);
+	}
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+// The first distance query of a run waits for the disk, so every different reactor mesh is asked once when the level starts.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWindFieldReactorWarmUpTest, "WindField.Reactors.WarmUp", WindFieldTestsPrivate::Flags)
+bool FWindFieldReactorWarmUpTest::RunTest(const FString& Parameters)
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("WindFieldWarmUpWorld"));
+	if (!TestNotNull(TEXT("cube"), Cube) || !TestNotNull(TEXT("cylinder"), Cylinder) || !TestNotNull(TEXT("test world"), World))
+	{
+		return false;
+	}
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+
+	UWindFieldSubsystem* Wind = World->GetSubsystem<UWindFieldSubsystem>();
+	if (TestNotNull(TEXT("subsystem in a game world"), Wind))
+	{
+		TestEqual(TEXT("no reactors: nothing to ask"), Wind->WarmUpReactorQueries(), 0);
+
+		auto SpawnMesh = [World](UStaticMesh* Mesh, const FVector& Location)
+		{
+			AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Location, FRotator::ZeroRotator);
+			Actor->SetMobility(EComponentMobility::Movable);
+			Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+			return Actor;
+		};
+		AStaticMeshActor* CubeActor = SpawnMesh(Cube, FVector::ZeroVector);
+		AStaticMeshActor* CylinderActor = SpawnMesh(Cylinder, FVector(1000.f, 0.f, 0.f));
+		Wind->RegisterReactor(CubeActor->GetStaticMeshComponent(), 3.f, 900.f, nullptr);
+		Wind->RegisterReactor(CylinderActor->GetStaticMeshComponent(), 3.f, 900.f, nullptr);
+		Wind->RegisterReactor(SpawnMesh(Cube, FVector(2000.f, 0.f, 0.f))->GetStaticMeshComponent(), 3.f, 900.f, nullptr);
+
+		AActor* Host = World->SpawnActor<AActor>();
+		UInstancedStaticMeshComponent* ISM = NewObject<UInstancedStaticMeshComponent>(Host);
+		ISM->SetStaticMesh(Cube);
+		Host->SetRootComponent(ISM);
+		ISM->RegisterComponent();
+		ISM->AddInstance(FTransform(FVector(0.f, 1000.f, 0.f)), true);
+		ISM->AddInstance(FTransform(FVector(0.f, 2000.f, 0.f)), true);
+		Wind->RegisterReactor(ISM, 12.f, 600.f, nullptr);
+
+		TestEqual(TEXT("5 reactors of 2 meshes: 2 queries"), Wind->WarmUpReactorQueries(), 2);
+
+		// The query really reaches the collision (150 cm to the cube's face), not the fallback to the pivot (200 cm).
+		FVector Point;
+		TestEqual(TEXT("distance to the face"), Wind->GetReactorClosestPoint(Wind->GetReactors()[0], FVector(200.f, 0.f, 0.f), Point), 150.f, 1.f);
+
+		CylinderActor->Destroy();
+		TestEqual(TEXT("a destroyed reactor is not asked"), Wind->WarmUpReactorQueries(), 1);
 	}
 
 	GEngine->DestroyWorldContext(World);

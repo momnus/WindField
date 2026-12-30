@@ -338,6 +338,7 @@ void UWindFieldSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	NextGustIndex = 0;
 	PrepareNextGust();
 	UpdateGustEnvelope();
+	RebuildReactorGrid(); // now, not in the first step: it also warms the reactor queries up while the level is loading
 }
 
 void UWindFieldSubsystem::FindWindSource()
@@ -1198,6 +1199,33 @@ void UWindFieldSubsystem::RebuildReactorGrid()
 		}
 	}
 	bReactorGridDirty = false;
+	WarmUpReactorQueries();
+}
+
+int32 UWindFieldSubsystem::WarmUpReactorQueries() const
+{
+	TSet<const UObject*> Warmed;
+	const UPrimitiveComponent* Previous = nullptr;
+	for (const FWindReactorEntry& Entry : Reactors)
+	{
+		const UPrimitiveComponent* Prim = Entry.Primitive.Get();
+		if (!Prim || Prim == Previous)
+		{
+			continue; // gone, or the next instance of the same instanced mesh
+		}
+		Previous = Prim;
+		const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(Prim);
+		const UObject* Shape = SMC ? static_cast<const UObject*>(SMC->GetStaticMesh()) : nullptr;
+		bool bAlreadyWarm = false;
+		Warmed.Add(Shape ? Shape : static_cast<const UObject*>(Prim->GetClass()), &bAlreadyWarm);
+		if (!bAlreadyWarm)
+		{
+			// From outside the mesh, as the listener asks: a point inside would take the short way out.
+			FVector Point;
+			GetReactorClosestPoint(Entry, Entry.Location + FVector(Entry.BoundRadius_cm + 100.f, 0.f, 0.f), Point);
+		}
+	}
+	return Warmed.Num();
 }
 
 void UWindFieldSubsystem::ScanLevel(ULevel* Level)
@@ -1283,6 +1311,7 @@ void UWindFieldSubsystem::Tick(float DeltaTime)
 	StepAccumulator += DeltaTime;
 	if (StepAccumulator < Profile.FrontInterval_s)
 	{
+		CostMeter.AddFrame(0.0, DeltaTime);
 		return;
 	}
 	const uint64 TickStartCycles = FPlatformTime::Cycles64();
@@ -1323,6 +1352,7 @@ void UWindFieldSubsystem::Tick(float DeltaTime)
 	UpdateFrontAudio();
 	PublishParameterCollection();
 	LastTickTime_ms = static_cast<float>(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - TickStartCycles));
+	CostMeter.AddFrame(LastTickTime_ms, DeltaTime);
 
 #if !UE_BUILD_SHIPPING
 	if (WindFieldCVars::Debug > 0)

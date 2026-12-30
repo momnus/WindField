@@ -443,7 +443,8 @@ void AWindFieldQAControls::DrawPanel(UCanvas* Canvas, APlayerController* PC)
 		const UWindListenerComponent* L = FindListener();
 		const float SubMs = Wind ? Wind->GetLastTickTime_ms() : 0.f;
 		const float ProbeMs = L ? L->ProbeTime_ms : 0.f;
-		const float WindCpuMs = SubMs + ProbeMs;
+		// The budget is about a frame. The last tick and the last probe stand beside it: they do not run every frame, so their sum is not a frame's cost.
+		const float WindCpuMs = (Wind ? Wind->GetAverageFrameTime_ms() : 0.f) + (L ? L->GetAverageFrameTime_ms() : 0.f);
 		const float FrameMs = static_cast<float>(FApp::GetDeltaTime() * 1000.0);
 		const float GpuFrameMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
 		bool bHasMPC = false, bHasNiagara = false;
@@ -457,7 +458,7 @@ void AWindFieldQAControls::DrawPanel(UCanvas* Canvas, APlayerController* PC)
 		const FPlatformMemoryStats MemStats = FPlatformMemory::GetStats();
 		const float ProcMB = static_cast<float>(MemStats.UsedPhysical) / (1024.f * 1024.f);
 
-		Add(FString::Printf(TEXT("CPU   Wind %.3f ms (sub %.3f + probe %.3f)   Frame %.1f ms"), WindCpuMs, SubMs, ProbeMs, FrameMs),
+		Add(FString::Printf(TEXT("CPU   Wind %.3f ms per frame (last tick %.3f, last probe %.3f)   Frame %.1f ms"), WindCpuMs, SubMs, ProbeMs, FrameMs),
 			FString(), FString(), WindCpuMs < 0.1f ? On : Off);
 		Add(FString::Printf(TEXT("GPU   Frame %.2f ms   MPC %s   Niagara %s"),
 			GpuFrameMs, bHasMPC ? TEXT("ON") : TEXT("off"), bHasNiagara ? TEXT("ON") : TEXT("off")),

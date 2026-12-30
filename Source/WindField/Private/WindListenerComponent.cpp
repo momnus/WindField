@@ -928,6 +928,8 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	SCOPE_CYCLE_COUNTER(STAT_WindField_Listener);
+	const uint64 FrameStart = FPlatformTime::Cycles64();
+	uint64 DebugTextCycles = 0;
 
 	UWindFieldSubsystem* Wind = UWindFieldSubsystem::Get(this);
 	if (!Wind)
@@ -1033,6 +1035,7 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 #if !UE_BUILD_SHIPPING
 		if (WindFieldCVars::Debug > 0 && GEngine)
 		{
+			const uint64 DebugStart = FPlatformTime::Cycles64();
 			int32 ActiveVoices = 0;
 			for (const FWindSingingVoice& V : SingingVoices)
 			{
@@ -1045,9 +1048,11 @@ void UWindListenerComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 				FString::Printf(TEXT("WIND exp %.2f  chan %.2f  bal %.2f  edge %.1f mm x %.2f (%d voices)  front %.2f  edge-front %.2f%s%s"),
 					Exposure, Channel, Balance, EdgeDiameter_mm, EdgeAmount, ActiveVoices, FrontGust, EdgeFront,
 					*RoomStr, Wind->IsGeometryBypassed() ? TEXT("  [GEOMETRY BYPASS]") : TEXT("")));
+			DebugTextCycles = FPlatformTime::Cycles64() - DebugStart;
 		}
 #endif
 	}
+	CostMeter.AddFrame(FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - FrameStart - DebugTextCycles), DeltaTime);
 }
 
 void UWindListenerComponent::RunProbeBench(const TArray<FString>& Args, UWorld* World)

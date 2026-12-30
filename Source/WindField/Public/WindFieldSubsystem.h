@@ -185,6 +185,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Wind Field|Debug")
 	float GetLastTickTime_ms() const { return LastTickTime_ms; }
 
+	/** Subsystem cost per frame in milliseconds, averaged over the last second (most frames have no wind step and cost nothing). */
+	UFUNCTION(BlueprintPure, Category = "Wind Field|Debug")
+	float GetAverageFrameTime_ms() const { return CostMeter.GetAverage_ms(); }
+
 	/** Approximate runtime RAM footprint of WindFieldSubsystem containers in bytes (reactors, grid, zones, duck stack). */
 	UFUNCTION(BlueprintPure, Category = "Wind Field|Debug")
 	int64 GetMemoryFootprintBytes() const;
@@ -325,6 +329,14 @@ public:
 
 	/** Closest point of a reactor's collision (per instance for instanced meshes). Returns the distance, -1 if gone. */
 	float GetReactorClosestPoint(const FWindReactorEntry& Entry, const FVector& From, FVector& OutPoint) const;
+
+	/**
+	 * Asks for the closest point once per different reactor mesh and returns how many meshes there were.
+	 * The very first such query of a run waits until the engine's distance code is read from the disk: 8-190 ms were
+	 * measured on a hard drive, a visible hitch at the first cable the player walks up to.
+	 * Runs by itself when the level starts and when the set of reactors changes; a repeated query costs microseconds.
+	 */
+	int32 WarmUpReactorQueries() const;
 
 	/** One singing reactor and its current singing strength (0..1), passed to SetSingingReactors. */
 	struct FWindSingingState
@@ -522,4 +534,5 @@ private:
 	TArray<TWeakObjectPtr<AActor>> PendingSpawnedActors;
 	float ActiveProfileBlendTime_s = 1.5f;
 	float LastTickTime_ms = 0.f;
+	FWindCostMeter CostMeter;
 };
